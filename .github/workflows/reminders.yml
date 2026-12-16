@@ -113,19 +113,18 @@ jobs:
           echo "Cairo today: $TODAY   tomorrow: $TOMORROW   trigger: ${EVENT:-manual}"
 
           # Today's slots: the two adhkar every day, plus the afternoon salawat
-          # when today is Friday. The English text is still the Arabic one until
-          # she approves the English wording.
+          # when today is Friday.
           day_slots () {
             at_time "$TODAY" 07:00 \
               "أذكار الصباح — ابدأ يومك بذكر الله" \
-              "أذكار الصباح — ابدأ يومك بذكر الله"
+              "Morning adhkar - start your day with the remembrance of Allah"
             at_time "$TODAY" 16:00 \
               "أذكار المساء — لا تنسَ وردك منها اليوم" \
-              "أذكار المساء — لا تنسَ وردك منها اليوم"
+              "Evening adhkar - do not forget your Adhkar today"
             if [ "$(cairo_weekday "$TODAY")" = "5" ]; then
               at_time "$TODAY" 13:00 \
                 "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة" \
-                "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة"
+                "A reminder to send blessings upon the Prophet ﷺ - make the most of the hour before sunset on Friday"
             fi
           }
 
@@ -138,7 +137,7 @@ jobs:
             fi
             at_time "$TOMORROW" 00:00 \
               "جمعة مباركة — صلِّ على النبي ﷺ" \
-              "جمعة مباركة — صلِّ على النبي ﷺ"
+              "Blessed Friday - send blessings upon the Prophet ﷺ"
           }
 
           case "${EVENT:-}" in
