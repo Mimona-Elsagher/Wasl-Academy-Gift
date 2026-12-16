@@ -4,12 +4,13 @@ name: Wasl reminders
 #   every day   07:00  adhkar of the morning
 #               16:00  adhkar of the evening
 #   Friday      00:00  salawat on the Prophet   (the first minutes of Friday)
-#               01:00  salawat on the Prophet
+#               13:00  salawat on the Prophet
 #
 # Two triggers, because Friday 00:00 belongs to the very start of Friday:
-#   - 03:00 UTC daily  = 05:00 Cairo: queues that day's 07:00 and 16:00.
-#   - 20:00 UTC Thursday = 22:00 Cairo: queues Friday's 00:00 and 01:00, two
-#     hours before midnight, so a late run still lands before the slot.
+#   - 03:00 UTC daily  = 05:00 Cairo: queues that day's 07:00 and 16:00, plus
+#     13:00 when that day is Friday.
+#   - 20:00 UTC Thursday = 22:00 Cairo: queues Friday's 00:00, two hours before
+#     midnight, so a late run still lands before the slot.
 #
 # The API is given an explicit UTC send_after. OneSignal's own timezone
 # delivery (delayed_option) delivered immediately in this app, so it is not used.
@@ -79,6 +80,12 @@ jobs:
             date -u -d "TZ=\"Africa/Cairo\" $1 $2:00" +'%Y-%m-%d %H:%M:%S GMT+0000'
           }
 
+          # Weekday (1 = Monday ... 5 = Friday) of a Cairo date, decided from the
+          # date itself rather than from the clock the job happens to run at.
+          cairo_weekday () {
+            date -u -d "TZ=\"Africa/Cairo\" $1 12:00:00" +%u
+          }
+
           # Queue a slot only if it is still ahead of us.
           at_time () {
             local date="$1" hhmm="$2" body="$3" sa
@@ -94,23 +101,28 @@ jobs:
           TOMORROW=$(TZ=Africa/Cairo date -d tomorrow +%F)
           echo "Cairo today: $TODAY   tomorrow: $TOMORROW   trigger: ${EVENT:-manual}"
 
-          adhkar () {
+          # Today's slots: the two adhkar every day, plus the afternoon salawat
+          # when today is Friday.
+          day_slots () {
             at_time "$TODAY" 07:00 "أذكار الصباح — ابدأ يومك بذكر الله"
             at_time "$TODAY" 16:00 "أذكار المساء — لا تنسَ وردك منها اليوم"
+            if [ "$(cairo_weekday "$TODAY")" = "5" ]; then
+              at_time "$TODAY" 13:00 "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة"
+            fi
           }
 
-          friday_salawat () {
-            # Tomorrow must actually be Friday in Cairo.
-            if [ "$(TZ=Africa/Cairo date -d tomorrow +%u)" != "5" ]; then
+          # Friday's first minutes belong to Friday, so they are queued the
+          # evening before, from the Thursday run.
+          friday_midnight () {
+            if [ "$(cairo_weekday "$TOMORROW")" != "5" ]; then
               echo "tomorrow ($TOMORROW) is not Friday in Cairo; no salawat queued"
               return 0
             fi
             at_time "$TOMORROW" 00:00 "جمعة مباركة — صلِّ على النبي ﷺ"
-            at_time "$TOMORROW" 01:00 "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة"
           }
 
           case "${EVENT:-}" in
-            "0 3 * * *")  adhkar ;;
-            "0 20 * * 4") friday_salawat ;;
-            *)            adhkar; friday_salawat ;;   # manual run: both, guards keep it safe
+            "0 3 * * *")  day_slots ;;
+            "0 20 * * 4") friday_midnight ;;
+            *)            day_slots; friday_midnight ;;   # manual run: both, guards keep it safe
           esac
