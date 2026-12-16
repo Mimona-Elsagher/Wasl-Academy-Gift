@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl" id="appHtml">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Wasl Al-Muslim</title>
     <link rel="apple-touch-icon" href="icon.png">
     <link rel="manifest" href="manifest.json">
@@ -26,6 +26,34 @@
         }
         button, a, select, [onclick], .dot, .zikr-tap-btn {
             touch-action: manipulation;
+        }
+        /* ---------- APP SHELL: fixed header and footer, one scrolling middle ---------- */
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --nav-h: 64px;
+        }
+        html, body { height: 100%; }
+        .wasl-shell {
+            height: 100vh;
+            height: 100dvh;
+            max-height: 100dvh;
+        }
+        @media (min-width: 640px) {
+            .wasl-shell { height: 850px; max-height: 850px; }
+        }
+        .wasl-statusbar {
+            padding-top: calc(0.75rem + var(--safe-top));
+        }
+        .wasl-nav {
+            padding-bottom: var(--safe-bottom);
+            min-height: calc(var(--nav-h) + var(--safe-bottom));
+        }
+        .nav-active { color: #fcd34d; }
+        .nav-active .nav-icon { transform: translateY(-1px); }
+        .nav-idle { color: #a8a29e; }
+        .azkar-sheet {
+            padding-bottom: var(--safe-bottom);
         }
         .islamic-pattern {
             background-image: radial-gradient(rgba(197, 160, 89, 0.05) 1px, transparent 0), radial-gradient(rgba(197, 160, 89, 0.05) 1px, transparent 0);
@@ -200,26 +228,19 @@
     <!-- ===== END AZKAR OVERLAY ===== -->
 
     <!-- Mobile Screen Container -->
-    <div class="w-full max-w-md bg-white min-h-screen sm:min-h-[850px] sm:rounded-3xl sm:shadow-2xl overflow-hidden flex flex-col relative border border-stone-200/60">
+    <div class="wasl-shell w-full max-w-md bg-white sm:rounded-3xl sm:shadow-2xl overflow-hidden flex flex-col relative border border-stone-200/60">
         
         <!-- Status Bar -->
-        <div class="bg-stone-900 text-stone-300 text-xs px-5 pt-3 pb-1 flex justify-between items-center font-sans select-none z-50">
+        <div class="wasl-statusbar bg-stone-900 text-stone-300 text-xs px-5 pb-1 flex justify-between items-center font-sans select-none z-50 shrink-0">
             <div id="liveClock">00:00 🕋</div>
-            <div class="flex items-center gap-3">
-                <button onclick="toggleLanguage()" class="bg-stone-800 hover:bg-stone-700 text-[#f4dfa2] font-bold px-2.5 py-0.5 rounded border border-stone-700/50 flex items-center gap-1 cursor-pointer transition-all">
-                    <i class="fas fa-globe text-[10px]"></i>
-                    <span id="langBtnText">English</span>
-                </button>
-                <div class="flex items-center gap-1.5">
-                    <i class="fas fa-wifi"></i>
-                    <i class="fas fa-signal"></i>
-                    <i class="fas fa-battery-three-quarters"></i>
-                </div>
-            </div>
+            <button onclick="toggleLanguage()" class="bg-stone-800 hover:bg-stone-700 text-[#f4dfa2] font-bold px-2.5 py-0.5 rounded border border-stone-700/50 flex items-center gap-1 cursor-pointer transition-all">
+                <i class="fas fa-globe text-[10px]"></i>
+                <span id="langBtnText">English</span>
+            </button>
         </div>
 
         <!-- App Header -->
-        <header id="appHeader" class="bg-stone-900 text-white px-5 py-3 flex justify-between items-center shadow-md border-b border-stone-800 hidden">
+        <header id="appHeader" class="bg-stone-900 text-white px-5 py-3 flex justify-between items-center shadow-md border-b border-stone-800 hidden shrink-0">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-full bg-white overflow-hidden flex justify-center items-center p-0.5 shadow-sm">
                     <img src="https://i.ibb.co/LznKmbNb/IMG-1737.jpg" alt="Wasl Academy" class="w-full h-full object-contain rounded-full">
@@ -241,7 +262,7 @@
         </header>
 
         <!-- Main Content Area -->
-        <div class="flex-1 overflow-y-auto flex flex-col pb-24 bg-stone-50/40">
+        <div class="flex-1 min-h-0 overflow-y-auto flex flex-col pb-6 bg-stone-50/40">
             
             <!-- 1. WELCOME SCREEN -->
             <section id="screenAuth" class="flex-1 flex flex-col justify-between px-6 py-6">
@@ -370,6 +391,20 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- REMINDERS: shown only when push is genuinely available on this device -->
+                <div id="reminderCard" class="bg-white rounded-2xl p-4 border border-stone-200/60 shadow-sm" style="display:none">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fas fa-bell text-amber-600"></i>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-xs text-stone-800" id="reminderTitle"></h3>
+                                <p class="text-[10px] text-stone-400 font-medium" id="reminderStatus"></p>
+                            </div>
+                        </div>
+                        <button id="btnEnableReminders" onclick="waslEnableReminders()" class="shrink-0 px-4 py-1.5 bg-stone-900 text-[#f4dfa2] text-[10px] font-bold rounded-lg cursor-pointer"></button>
+                    </div>
+                </div>
             </section>
 
             <!-- 3. PAGE 2: SALAWAT SCREEN -->
@@ -419,12 +454,12 @@
         </div>
 
         <!-- BOTTOM NAV -->
-        <nav id="appNav" class="absolute bottom-0 inset-x-0 bg-white border-t border-stone-200/80 h-16 flex items-center justify-around hidden z-40">
-            <button onclick="switchTab('tracker')" id="navTabTracker" class="flex flex-col items-center justify-center flex-1 h-full text-stone-800 font-bold cursor-pointer">
-                <i class="fas fa-dhikr text-lg mb-0.5"></i><span class="text-[10px]" id="navT1" data-ar="التسبيح والأذكار" data-en="Tasbih & Azkar">التسبيح والأذكار</span>
+        <nav id="appNav" class="wasl-nav shrink-0 bg-stone-900 border-t border-amber-500/40 flex items-center justify-around hidden z-40 shadow-[0_-6px_20px_rgba(0,0,0,0.18)]">
+            <button onclick="switchTab('tracker')" id="navTabTracker" class="flex flex-col items-center justify-center flex-1 h-full nav-active font-bold cursor-pointer">
+                <i class="fas fa-dhikr nav-icon text-lg mb-0.5"></i><span class="text-[10px]" id="navT1" data-ar="التسبيح والأذكار" data-en="Tasbih & Azkar">التسبيح والأذكار</span>
             </button>
-            <button onclick="switchTab('salawat')" id="navTabSalawat" class="flex flex-col items-center justify-center flex-1 h-full text-stone-400 font-bold cursor-pointer">
-                <i class="fas fa-heart text-lg mb-0.5"></i><span class="text-[10px]" id="navT2" data-ar="الصلاة على النبي" data-en="Salawat Portal">الصلاة على النبي</span>
+            <button onclick="switchTab('salawat')" id="navTabSalawat" class="flex flex-col items-center justify-center flex-1 h-full nav-idle font-bold cursor-pointer">
+                <i class="fas fa-heart nav-icon text-lg mb-0.5"></i><span class="text-[10px]" id="navT2" data-ar="الصلاة على النبي" data-en="Salawat Portal">الصلاة على النبي</span>
             </button>
         </nav>
 
@@ -795,18 +830,26 @@
         function login()  { appState.isLoggedIn = true;  updateUI(); checkRealDateAndDay(); }
         function logout() { appState.isLoggedIn = false; updateUI(); }
 
+        function waslSetActiveTab(name) {
+            const tabs = { tracker: 'navTabTracker', salawat: 'navTabSalawat' };
+            Object.keys(tabs).forEach(function (key) {
+                const el = document.getElementById(tabs[key]);
+                if (!el) return;
+                el.classList.toggle('nav-active', key === name);
+                el.classList.toggle('nav-idle', key !== name);
+            });
+        }
+
         function switchTab(tabName) {
             const tBtn = document.getElementById('navTabTracker');
             const sBtn = document.getElementById('navTabSalawat');
             if (tabName === 'tracker') {
-                tBtn.classList.add('text-stone-800'); tBtn.classList.remove('text-stone-400');
-                sBtn.classList.add('text-stone-400'); sBtn.classList.remove('text-stone-800');
+                waslSetActiveTab('tracker');
                 document.getElementById('screenTracker').classList.remove('hidden');
                 document.getElementById('screenSalawat').classList.add('hidden');
                 document.getElementById('screenKahf').classList.add('hidden');
             } else {
-                sBtn.classList.add('text-stone-800'); sBtn.classList.remove('text-stone-400');
-                tBtn.classList.add('text-stone-400'); tBtn.classList.remove('text-stone-800');
+                waslSetActiveTab('salawat');
                 document.getElementById('screenSalawat').classList.remove('hidden');
                 document.getElementById('screenTracker').classList.add('hidden');
                 document.getElementById('screenKahf').classList.add('hidden');
@@ -817,10 +860,7 @@
             document.getElementById('screenTracker').classList.add('hidden');
             document.getElementById('screenSalawat').classList.add('hidden');
             document.getElementById('screenKahf').classList.remove('hidden');
-            const tBtn = document.getElementById('navTabTracker');
-            const sBtn = document.getElementById('navTabSalawat');
-            tBtn.classList.add('text-stone-400'); tBtn.classList.remove('text-stone-800');
-            sBtn.classList.add('text-stone-400'); sBtn.classList.remove('text-stone-800');
+            waslSetActiveTab(null);
         }
 
         function incrementTasbih()   { appState.counters.tasbih  += 1; updateUI(); }
@@ -924,6 +964,10 @@
             document.getElementById('masaaStatusText').className = mDone
                 ? "text-[10px] text-emerald-600 font-bold"
                 : "text-[10px] text-stone-400 font-medium";
+
+            if (typeof waslRefreshReminderCard === 'function') {
+                try { waslRefreshReminderCard(); } catch (e) {}
+            }
         }
 
         loadState();
@@ -931,6 +975,118 @@
         checkRealDateAndDay();
         document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
         window.addEventListener('pagehide', saveNow);
+    </script>
+    <script>
+        /* ============================================================
+           PUSH REMINDERS - optional. The app never waits for any of this:
+           the SDK is fetched after the app is idle, and if it fails, is
+           slow or is blocked, nothing here runs and nothing is shown.
+        ============================================================ */
+        var WASL_ONESIGNAL_APP_ID = 'PLACEHOLDER_APP_ID';
+        var waslPushSdk = null;
+        var waslPushReady = false;
+        var waslReminderState = 'hidden';
+
+        var WASL_REMINDER_TEXT = {
+            ar: {
+                title: 'تذكير يومي',
+                available: 'تذكير بالصلاة على النبي كل يوم',
+                button: 'شغّل التذكير',
+                on: 'التذكير مفعّل على هذا الجهاز',
+                onButton: 'مفعّل ✓',
+                blocked: 'التذكير مقفول من إعدادات المتصفح'
+            },
+            en: {
+                title: 'Daily reminder',
+                available: 'A daily reminder to send blessings',
+                button: 'Turn on reminders',
+                on: 'Reminders are on for this device',
+                onButton: 'On ✓',
+                blocked: 'Reminders are blocked in the browser settings'
+            }
+        };
+
+        function waslRefreshReminderCard() {
+            var card = document.getElementById('reminderCard');
+            var btn = document.getElementById('btnEnableReminders');
+            var title = document.getElementById('reminderTitle');
+            var status = document.getElementById('reminderStatus');
+            if (!card || !btn || !title || !status) return;
+            if (waslReminderState === 'hidden') { card.style.display = 'none'; return; }
+            var lang = (typeof appState !== 'undefined' && appState.currentLang === 'en') ? 'en' : 'ar';
+            var t = WASL_REMINDER_TEXT[lang];
+            card.style.display = '';
+            title.innerText = t.title;
+            if (waslReminderState === 'available') {
+                status.innerText = t.available;
+                btn.innerText = t.button;
+                btn.style.display = '';
+                btn.disabled = false;
+            } else if (waslReminderState === 'on') {
+                status.innerText = t.on;
+                btn.innerText = t.onButton;
+                btn.style.display = '';
+                btn.disabled = true;
+            } else {
+                status.innerText = t.blocked;
+                btn.style.display = 'none';
+            }
+        }
+
+        function waslEnableReminders() {
+            if (!waslPushReady || !waslPushSdk) return;
+            try {
+                waslPushSdk.Notify.requestPermission().then(function (permission) {
+                    waslReminderState = (permission === 'granted') ? 'on' : 'blocked';
+                    waslRefreshReminderCard();
+                }).catch(function () {});
+            } catch (e) {}
+        }
+
+        (function () {
+            if (!WASL_ONESIGNAL_APP_ID || WASL_ONESIGNAL_APP_ID.indexOf('PLACEHOLDER') === 0) return;
+            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+            var ua = navigator.userAgent || '';
+            var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            var standalone = window.navigator.standalone === true
+                || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+            /* On iOS only the installed Home Screen app can ask for permission,
+               so a Safari tab gets no button at all rather than a dead one. */
+            if (isIOS && !standalone) return;
+
+            function waslBootPush() {
+                try {
+                    window.OneSignalDeferred = window.OneSignalDeferred || [];
+                    window.OneSignalDeferred.push(function (OneSignal) {
+                        waslPushSdk = OneSignal;
+                        OneSignal.init({
+                            appId: WASL_ONESIGNAL_APP_ID,
+                            serviceWorkerPath: 'OneSignalSDKWorker.js',
+                            notifyButton: { enable: false },
+                            promptOptions: { slidedown: { prompts: [] } }
+                        }).then(function () {
+                            waslPushReady = true;
+                            waslReminderState = (window.Notification && window.Notification.permission === 'granted') ? 'on' : 'available';
+                            waslRefreshReminderCard();
+                        }).catch(function () {});
+                    });
+                    var s = document.createElement('script');
+                    s.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+                    s.async = true;
+                    s.onerror = function () { /* blocked or offline: the app carries on untouched */ };
+                    document.head.appendChild(s);
+                } catch (e) {}
+            }
+
+            /* Off the critical path by construction: only after the page has
+               finished loading, and a fixed delay so nothing can block it. */
+            function waslSchedulePush() { setTimeout(waslBootPush, 1200); }
+            if (document.readyState === 'complete') {
+                waslSchedulePush();
+            } else {
+                window.addEventListener('load', waslSchedulePush, { once: true });
+            }
+        })();
     </script>
 </body>
 </html>
