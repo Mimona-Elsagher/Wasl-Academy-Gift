@@ -31,7 +31,7 @@
         :root {
             --safe-top: env(safe-area-inset-top, 0px);
             --safe-bottom: env(safe-area-inset-bottom, 0px);
-            --nav-h: 64px;
+            --nav-h: 70px;
         }
         html, body { height: 100%; }
         .wasl-shell {
@@ -48,10 +48,40 @@
         .wasl-nav {
             padding-bottom: var(--safe-bottom);
             min-height: calc(var(--nav-h) + var(--safe-bottom));
+            padding-left: 6px;
+            padding-right: 6px;
         }
-        .nav-active { color: #fcd34d; }
-        .nav-active .nav-icon { transform: translateY(-1px); }
-        .nav-idle { color: #a8a29e; }
+        .wasl-tab {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            margin: 8px 6px;
+            padding: 7px 10px;
+            height: 56px;
+            min-height: 56px;
+            border-radius: 14px;
+            border: 1px solid rgba(197, 160, 89, 0.40);
+            background: rgba(255, 255, 255, 0.05);
+            font-weight: 700;
+            font-size: 10px;
+            line-height: 1.1;
+            transition: background-color .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+        }
+        .wasl-tab .nav-icon { font-size: 17px; }
+        .wasl-tab:active { transform: scale(0.96); }
+        .wasl-tab.nav-active {
+            background: linear-gradient(135deg, #fce8b2 0%, #d4af37 35%, #c5a059 100%);
+            border-color: #d4af37;
+            color: #1c1917;
+            box-shadow: 0 2px 10px rgba(212, 175, 55, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+        .wasl-tab.nav-idle {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(197, 160, 89, 0.35);
+            color: #d6d3d1;
+        }
         .azkar-sheet {
             padding-bottom: var(--safe-bottom);
         }
@@ -455,10 +485,10 @@
 
         <!-- BOTTOM NAV -->
         <nav id="appNav" class="wasl-nav shrink-0 bg-stone-900 border-t border-amber-500/40 flex items-center justify-around hidden z-40 shadow-[0_-6px_20px_rgba(0,0,0,0.18)]">
-            <button onclick="switchTab('tracker')" id="navTabTracker" class="flex flex-col items-center justify-center flex-1 h-full nav-active font-bold cursor-pointer">
+            <button onclick="switchTab('tracker')" id="navTabTracker" class="wasl-tab nav-active flex-1 cursor-pointer">
                 <i class="fas fa-dhikr nav-icon text-lg mb-0.5"></i><span class="text-[10px]" id="navT1" data-ar="التسبيح والأذكار" data-en="Tasbih & Azkar">التسبيح والأذكار</span>
             </button>
-            <button onclick="switchTab('salawat')" id="navTabSalawat" class="flex flex-col items-center justify-center flex-1 h-full nav-idle font-bold cursor-pointer">
+            <button onclick="switchTab('salawat')" id="navTabSalawat" class="wasl-tab nav-idle flex-1 cursor-pointer">
                 <i class="fas fa-heart nav-icon text-lg mb-0.5"></i><span class="text-[10px]" id="navT2" data-ar="الصلاة على النبي" data-en="Salawat Portal">الصلاة على النبي</span>
             </button>
         </nav>
