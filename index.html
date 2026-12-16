@@ -1068,6 +1068,8 @@
         var WASL_ONESIGNAL_APP_ID = '2592d585-34b2-409a-a1d7-b833743c81be';
         var waslPushSdk = null;
         var waslPushReady = false;
+        var waslPushNeedsRetry = false;
+        var waslBootPushFn = null;
         var waslReminderState = 'hidden';
 
         var WASL_REMINDER_TEXT = {
@@ -1149,7 +1151,12 @@
         }
 
         function waslEnableReminders() {
-            if (!waslPushReady || !waslPushSdk) return;
+            if (!waslPushReady || !waslPushSdk) {
+                /* The SDK did not finish loading. Try once more, then ask. */
+                waslPushNeedsRetry = false;
+                try { if (typeof waslBootPushFn === 'function') waslBootPushFn(); } catch (e) {}
+                return;
+            }
             try {
                 waslPushSdk.Notify.requestPermission().then(function (permission) {
                     waslReminderState = (permission === 'granted') ? 'on' : 'blocked';
@@ -1163,6 +1170,7 @@
                device can actually do, so nobody is left staring at an empty gap
                where the reminders should be. No early return leaves it hidden. */
             var canBoot = false;
+            var why = 'unknown';
             try {
                 var hasAppId = !!WASL_ONESIGNAL_APP_ID && WASL_ONESIGNAL_APP_ID.indexOf('PLACEHOLDER') !== 0;
                 var ua = navigator.userAgent || '';
@@ -1173,35 +1181,47 @@
 
                 if (!hasAppId) {
                     waslReminderState = 'unsupported';
+                    why = 'no-app-id';
                 } else if (isIOS && !standalone) {
                     /* A Safari tab cannot subscribe on iOS; the share sheet is
                        where "Add to Home Screen" lives. */
                     waslReminderState = 'ios-install';
+                    why = 'ios-tab';
                 } else if (isIOS && !canPush) {
                     waslReminderState = 'ios-old';
+                    why = 'ios-no-push-api';
                 } else if (!canPush) {
                     waslReminderState = 'unsupported';
+                    why = 'no-push-api';
                 } else {
                     waslReminderState = 'loading';
                     canBoot = true;
+                    why = 'booting';
                 }
                 waslRefreshReminderCard();
             } catch (e) {
-                waslReminderState = 'unsupported';
+                /* A bug here must never be reported to the person as "your phone
+                   cannot do this". Show the normal card and let the button try. */
+                waslReminderState = 'available';
+                why = 'error:' + (e && e.message ? e.message : 'unknown');
                 try { waslRefreshReminderCard(); } catch (e2) {}
             }
+            try { document.documentElement.setAttribute('data-wasl-push', why); } catch (e) {}
 
-            /* Last resort: if for any reason no state was chosen, say so rather
-               than showing nothing at all. */
+            /* If the SDK has not come up after 15 seconds, that is a load problem,
+               not a missing capability. Show the normal card; the button retries. */
             setTimeout(function () {
                 if (waslReminderState === 'hidden' || waslReminderState === 'loading') {
-                    waslReminderState = 'unsupported';
+                    waslPushNeedsRetry = true;
+                    waslReminderState = 'available';
                     try { waslRefreshReminderCard(); } catch (e) {}
+                    try { document.documentElement.setAttribute('data-wasl-push', 'sdk-timeout'); } catch (e) {}
                 }
-            }, 8000);
+            }, 15000);
 
             if (!canBoot) return;
 
+            waslBootPushFn = waslBootPush;
             function waslBootPush() {
                 try {
                     window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -1215,6 +1235,7 @@
                             promptOptions: { slidedown: { prompts: [] } }
                         }).then(function () {
                             waslPushReady = true;
+                            try { document.documentElement.setAttribute('data-wasl-push', 'ready'); } catch (e) {}
                             waslReminderState = (window.Notification && window.Notification.permission === 'granted') ? 'on' : 'available';
                             waslRefreshReminderCard();
                         }).catch(function () {});
@@ -1237,5 +1258,51 @@
             }
         })();
     </script>
+    <script>
+        /* ============================================================
+           BUILD CHECK - an installed Home Screen app keeps serving the
+           copy it cached until something makes it look again. This looks,
+           quietly, and reloads once when a newer build is on the server.
+           It never reloads twice for the same build, so it cannot loop.
+        ============================================================ */
+        var WASL_BUILD = '2026-12-17.1';
+
+        (function () {
+            var KEY = 'waslBuildReload';
+            var running = false;
+
+            function checkForNewBuild() {
+                if (running) return;
+                if (!window.fetch || !window.location || location.protocol === 'file:') return;
+                running = true;
+                fetch('index.html?buildcheck=' + Date.now(), { cache: 'no-store' })
+                    .then(function (r) { return r && r.ok ? r.text() : null; })
+                    .then(function (text) {
+                        running = false;
+                        if (!text) return;
+                        var m = text.match(/WASL_BUILD = '([^']+)'/);
+                        if (!m || m[1] === WASL_BUILD) return;
+                        var already = null;
+                        try { already = sessionStorage.getItem(KEY); } catch (e) {}
+                        if (already === m[1]) return;
+                        try { sessionStorage.setItem(KEY, m[1]); } catch (e) {}
+                        location.replace('index.html?b=' + encodeURIComponent(m[1]));
+                    })
+                    .catch(function () { running = false; });
+            }
+
+            function schedule() { setTimeout(checkForNewBuild, 2000); }
+
+            if (document.readyState === 'complete') { schedule(); }
+            else { window.addEventListener('load', schedule, { once: true }); }
+
+            /* An installed app usually resumes instead of reloading, so look again
+               whenever it comes back to the front. */
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) checkForNewBuild();
+            });
+        })();
+    </script>
 </body>
 </html>
+
