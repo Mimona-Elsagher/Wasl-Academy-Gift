@@ -1276,9 +1276,16 @@
 
         function waslEnableReminders() {
             if (!waslPushReady || !waslPushSdk) {
-                /* The SDK did not finish loading. Try once more, then ask. */
+                /* The SDK did not finish loading. Try once more, and if it still
+                   has not come up, say so instead of spinning. */
                 waslPushNeedsRetry = false;
                 try { if (typeof waslBootPushFn === 'function') waslBootPushFn(); } catch (e) {}
+                setTimeout(function () {
+                    if (waslReminderState === 'working') {
+                        waslReminderState = 'failed';
+                        try { waslRefreshReminderCard(); } catch (e) {}
+                    }
+                }, 12000);
                 return;
             }
             /* OneSignal v16 renamed this: it is OneSignal.Notifications now, and
@@ -1355,6 +1362,7 @@
                         why = 'remembered-but-permission-gone';
                     } else {
                         waslReminderState = 'loading';
+                        why = 'booting';
                     }
                     canBoot = true;
                 }
@@ -1371,10 +1379,14 @@
             /* If the SDK has not come up after 15 seconds, that is a load problem,
                not a missing capability. Show the normal card; the button retries. */
             setTimeout(function () {
-                if (waslReminderState === 'hidden' || waslReminderState === 'loading') {
+                if (waslReminderState === 'hidden' || waslReminderState === 'loading' || waslReminderState === 'working') {
                     waslPushNeedsRetry = true;
                     if (waslReminderState === 'hidden') {
                         waslReminderState = (waslRememberedReminders() === '0') ? 'off' : 'available';
+                    } else if (waslReminderState === 'working') {
+                        /* Someone tapped and nothing came back: end in the retry
+                           line rather than leaving «جارٍ...» on the screen. */
+                        waslReminderState = 'failed';
                     }
                     try { waslRefreshReminderCard(); } catch (e) {}
                     try { document.documentElement.setAttribute('data-wasl-push', 'sdk-timeout'); } catch (e) {}
@@ -1435,7 +1447,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.6';
+        var WASL_BUILD = '2026-12-17.7';
 
         (function () {
             var KEY = 'waslBuildReload';
