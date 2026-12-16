@@ -18,6 +18,15 @@
             background-color: #f7f9f6;
             -webkit-tap-highlight-color: transparent;
         }
+
+        /* Double taps count twice instead of zooming the page (keeps pinch-zoom). */
+        html {
+            touch-action: manipulation;
+            -webkit-text-size-adjust: 100%;
+        }
+        button, a, select, [onclick], .dot, .zikr-tap-btn {
+            touch-action: manipulation;
+        }
         .islamic-pattern {
             background-image: radial-gradient(rgba(197, 160, 89, 0.05) 1px, transparent 0), radial-gradient(rgba(197, 160, 89, 0.05) 1px, transparent 0);
             background-size: 24px 24px;
