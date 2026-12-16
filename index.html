@@ -1078,7 +1078,11 @@
                 available: 'أذكار الصباح والمساء، وتذكير الجمعة',
                 button: 'شغّل التذكير',
                 on: 'التذكيرات مفعّلة على هذا الجهاز',
-                onButton: 'مفعّل ✓',
+                onButton: 'إيقاف التذكير',
+                off: 'التذكيرات متوقفة',
+                offButton: 'تشغيل التذكير',
+                failed: 'تعذّر تشغيل التذكيرات الآن، اضغط للمحاولة مرة أخرى',
+                failedButton: 'حاول مرة أخرى',
                 install: 'التذكيرات تعمل بعد إضافة التطبيق إلى الشاشة الرئيسية',
                 installButton: 'أضف إلى الشاشة الرئيسية',
                 iosOld: 'التذكيرات تحتاج iOS 16.4 أو أحدث',
@@ -1090,7 +1094,11 @@
                 available: 'Morning and evening adhkar, and the Friday reminder',
                 button: 'Turn on reminders',
                 on: 'Reminders are on for this device',
-                onButton: 'On ✓',
+                onButton: 'Turn off reminders',
+                off: 'Reminders are off',
+                offButton: 'Turn reminders back on',
+                failed: 'Reminders could not start just now, tap to try again',
+                failedButton: 'Try again',
                 install: 'Reminders work once the app is added to the Home Screen',
                 installButton: 'Add to Home Screen',
                 iosOld: 'Reminders need iOS 16.4 or newer',
@@ -1133,7 +1141,17 @@
                 status.innerText = t.on;
                 btn.innerText = t.onButton;
                 btn.style.display = '';
-                btn.disabled = true;
+                btn.disabled = false;
+            } else if (waslReminderState === 'off') {
+                status.innerText = t.off;
+                btn.innerText = t.offButton;
+                btn.style.display = '';
+                btn.disabled = false;
+            } else if (waslReminderState === 'failed') {
+                status.innerText = t.failed;
+                btn.innerText = t.failedButton;
+                btn.style.display = '';
+                btn.disabled = false;
             } else {
                 status.innerText = t.blocked;
                 btn.style.display = 'none';
@@ -1147,7 +1165,59 @@
                 try { shareAppText(); } catch (e) {}
                 return;
             }
+            if (waslReminderState === 'on') { waslSetReminders(false); return; }
+            if (waslReminderState === 'off') { waslSetReminders(true); return; }
             waslEnableReminders();
+        }
+
+        /* OneSignal keeps the on/off choice for the subscription itself, so it
+           survives a reload; the local flag is only a hint for the moments when
+           the SDK has not finished loading yet. */
+        function waslRememberReminders(on) {
+            try { localStorage.setItem('waslRemindersOn', on ? '1' : '0'); } catch (e) {}
+        }
+
+        function waslRememberedReminders() {
+            try { return localStorage.getItem('waslRemindersOn'); } catch (e) { return null; }
+        }
+
+        function waslSetReminders(on) {
+            var sub = null;
+            try { sub = waslPushSdk && waslPushSdk.User && waslPushSdk.User.PushSubscription; } catch (e) {}
+            if (!sub || typeof sub.optIn !== 'function') {
+                waslReminderState = 'failed';
+                waslRefreshReminderCard();
+                return;
+            }
+            try {
+                var p = on ? sub.optIn() : sub.optOut();
+                Promise.resolve(p).then(function () {
+                    waslReminderState = on ? 'on' : 'off';
+                    waslRememberReminders(on);
+                    waslRefreshReminderCard();
+                }).catch(function () {
+                    waslReminderState = 'failed';
+                    waslRefreshReminderCard();
+                });
+            } catch (e) {
+                waslReminderState = 'failed';
+                waslRefreshReminderCard();
+            }
+        }
+
+        /* The real state, read from OneSignal: permission granted plus whether
+           this device's subscription is opted in. Survives a reload because
+           OneSignal stores the opt-out itself. */
+        function waslStateFromSdk() {
+            try {
+                var granted = !!(window.Notification && window.Notification.permission === 'granted');
+                if (!granted) return 'available';
+                var sub = waslPushSdk && waslPushSdk.User && waslPushSdk.User.PushSubscription;
+                if (sub && sub.optedIn === false) return 'off';
+                return 'on';
+            } catch (e) {
+                return 'available';
+            }
         }
 
         function waslEnableReminders() {
@@ -1171,6 +1241,7 @@
                 permApi.requestPermission().then(function (permission) {
                     var granted = (permission === true || permission === 'granted');
                     waslReminderState = granted ? 'on' : 'blocked';
+                    if (granted) { waslRememberReminders(true); }
                     waslRefreshReminderCard();
                     try { document.documentElement.setAttribute('data-wasl-push', granted ? 'granted' : 'denied'); } catch (e) {}
                 }).catch(function (err) {
@@ -1229,7 +1300,7 @@
             setTimeout(function () {
                 if (waslReminderState === 'hidden' || waslReminderState === 'loading') {
                     waslPushNeedsRetry = true;
-                    waslReminderState = 'available';
+                    waslReminderState = (waslRememberedReminders() === '0') ? 'off' : 'available';
                     try { waslRefreshReminderCard(); } catch (e) {}
                     try { document.documentElement.setAttribute('data-wasl-push', 'sdk-timeout'); } catch (e) {}
                 }
@@ -1252,7 +1323,7 @@
                         }).then(function () {
                             waslPushReady = true;
                             try { document.documentElement.setAttribute('data-wasl-push', 'ready'); } catch (e) {}
-                            waslReminderState = (window.Notification && window.Notification.permission === 'granted') ? 'on' : 'available';
+                            waslReminderState = waslStateFromSdk();
                             waslRefreshReminderCard();
                         }).catch(function () {});
                     });
@@ -1281,7 +1352,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.3';
+        var WASL_BUILD = '2026-12-17.4';
 
         (function () {
             var KEY = 'waslBuildReload';
