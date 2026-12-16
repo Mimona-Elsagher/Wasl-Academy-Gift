@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Wasl Al-Muslim</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="وَصْل المسلم">
     <link rel="apple-touch-icon" href="icon.png">
     <link rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1012,7 +1014,7 @@
            the SDK is fetched after the app is idle, and if it fails, is
            slow or is blocked, nothing here runs and nothing is shown.
         ============================================================ */
-        var WASL_ONESIGNAL_APP_ID = 'PLACEHOLDER_APP_ID';
+        var WASL_ONESIGNAL_APP_ID = '2592d585-34b2-409a-a1d7-b833743c81be';
         var waslPushSdk = null;
         var waslPushReady = false;
         var waslReminderState = 'hidden';
@@ -1091,6 +1093,7 @@
                         waslPushSdk = OneSignal;
                         OneSignal.init({
                             appId: WASL_ONESIGNAL_APP_ID,
+                            safari_web_id: 'web.onesignal.auto.5d6ab6d2-4d0b-4ad8-b336-7f8ff3aff850',
                             serviceWorkerPath: 'OneSignalSDKWorker.js',
                             notifyButton: { enable: false },
                             promptOptions: { slidedown: { prompts: [] } }
