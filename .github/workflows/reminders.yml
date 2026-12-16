@@ -1,0 +1,76 @@
+name: Wasl reminders
+
+# OneSignal cannot repeat a reminder on a clock schedule by itself, so this job
+# asks it, once a day, to deliver at each person's own local time.
+# The job's own run time does not matter for accuracy: OneSignal delivers at the
+# local hour named in the request, so a late run does not make a reminder late.
+
+on:
+  schedule:
+    - cron: '10 10 * * *'   # every day, 10:00 UTC: the two adhkar
+    - cron: '10 10 * * 4'   # Thursday: the Friday-midnight salawat
+    - cron: '0 6 * * 5'     # Friday, 06:00 UTC: the Friday 13:00 salawat
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send the reminders that belong to this run
+        env:
+          ONESIGNAL_APP_ID: ${{ secrets.ONESIGNAL_APP_ID }}
+          ONESIGNAL_REST_KEY: ${{ secrets.ONESIGNAL_REST_KEY }}
+          EVENT: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ONESIGNAL_REST_KEY:-}" ] || [ -z "${ONESIGNAL_APP_ID:-}" ]; then
+            echo "No OneSignal key configured; nothing to send."
+            exit 0
+          fi
+
+          # Safety gate: nothing is sent until the repo carries a file named
+          # reminders-enabled. Deleting that file stops every reminder.
+          if ! curl -sf -o /dev/null https://raw.githubusercontent.com/Mimona-Elsagher/Wasl-Academy-Gift/main/reminders-enabled; then
+            echo "Reminders are not enabled yet (no reminders-enabled file); nothing to send."
+            exit 0
+          fi
+
+          APP_URL="https://mimona-elsagher.github.io/Wasl-Academy-Gift/"
+          ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
+
+          send () {
+            local time_of_day="$1" body="$2"
+            curl -sS -X POST https://api.onesignal.com/notifications \
+              -H "Content-Type: application/json; charset=utf-8" \
+              -H "Authorization: Key ${ONESIGNAL_REST_KEY}" \
+              -d "$(jq -n \
+                    --arg app "$ONESIGNAL_APP_ID" \
+                    --arg body "$body" \
+                    --arg tod "$time_of_day" \
+                    --arg url "$APP_URL" \
+                    --arg icon "$ICON" \
+                    '{app_id: $app,
+                      included_segments: ["Subscribed Users"],
+                      headings: {ar: "وَصْل المسلم", en: "وَصْل المسلم"},
+                      contents: {ar: $body, en: $body},
+                      url: $url,
+                      chrome_web_icon: $icon,
+                      firefox_icon: $icon,
+                      delayed_option: "timezone",
+                      delivery_time_of_day: $tod,
+                      throttle_rate_per_minute: 0}')"
+            echo
+          }
+
+          if [ "$EVENT" = "10 10 * * *" ] || [ -z "$EVENT" ]; then
+            send "7:00AM" "أذكار الصباح — ابدأ يومك بذكر الله"
+            send "4:00PM" "أذكار المساء — لا تنسَ وردك اليوم"
+          fi
+
+          if [ "$EVENT" = "10 10 * * 4" ]; then
+            send "12:00AM" "جمعة مباركة — صلِّ على النبي ﷺ"
+          fi
+
+          if [ "$EVENT" = "0 6 * * 5" ]; then
+            send "1:00PM" "تذكير بالصلاة على النبي ﷺ — ساعة الجمعة"
+          fi
