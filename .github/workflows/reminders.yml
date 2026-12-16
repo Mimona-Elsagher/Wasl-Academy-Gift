@@ -15,10 +15,10 @@ name: Wasl reminders
 # The API is given an explicit UTC send_after. OneSignal's own timezone
 # delivery (delayed_option) delivered immediately in this app, so it is unused.
 #
-# Language follows the app's own toggle, not the phone's language: the app
-# writes a wasl_lang tag (ar or en) on the device's subscription whenever the
-# toggle changes, and each slot is sent twice, once per tag. A device with no
-# tag at all is treated as Arabic.
+# Language follows the app's own toggle, not the phone's language: the app sets
+# the subscription's language field (ar or en) whenever the toggle changes, and
+# OneSignal delivers the matching contents entry. A device that has never
+# opened the app in English stays on Arabic.
 
 on:
   schedule:
@@ -52,30 +52,26 @@ jobs:
           APP_URL="https://mimona-elsagher.github.io/Wasl-Academy-Gift/"
           ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
 
-          # Both language slots carry the same text, so the body a device gets is
-          # decided by the tag filter, never by the phone's own language.
+          # One notification per slot, carrying both languages. OneSignal delivers
+          # the body that matches the subscription's language field, which the app
+          # writes from its own language toggle (Arabic by default).
           send () {
-            local send_after="$1" lang="$2" body="$3" filters
-            if [ "$lang" = "en" ]; then
-              filters='[{"field":"tag","key":"wasl_lang","relation":"=","value":"en"}]'
-            else
-              filters='[{"field":"tag","key":"wasl_lang","relation":"=","value":"ar"},{"operator":"OR"},{"field":"tag","key":"wasl_lang","relation":"not_exists"}]'
-            fi
-            echo "--- $send_after [$lang] :: $body"
+            local send_after="$1" body_ar="$2" body_en="$3"
+            echo "--- $send_after :: ar: $body_ar :: en: $body_en"
             curl -sS -X POST https://api.onesignal.com/notifications \
               -H "Content-Type: application/json; charset=utf-8" \
               -H "Authorization: Key ${ONESIGNAL_REST_KEY}" \
               -d "$(jq -n \
                     --arg app "$ONESIGNAL_APP_ID" \
-                    --arg body "$body" \
+                    --arg body_ar "$body_ar" \
+                    --arg body_en "$body_en" \
                     --arg sa "$send_after" \
                     --arg url "$APP_URL" \
                     --arg icon "$ICON" \
-                    --argjson filters "$filters" \
                     '{app_id: $app,
-                      filters: $filters,
+                      included_segments: ["Total Users"],
                       headings: {ar: "وَصْل المسلم", en: "وَصْل المسلم"},
-                      contents: {ar: $body, en: $body},
+                      contents: {ar: $body_ar, en: $body_en},
                       url: $url,
                       chrome_web_icon: $icon,
                       firefox_icon: $icon,
@@ -104,8 +100,7 @@ jobs:
               echo "skip $date $hhmm Cairo ($sa) - already past"
               return 0
             fi
-            send "$sa" ar "$body_ar"
-            send "$sa" en "$body_en"
+            send "$sa" "$body_ar" "$body_en"
           }
 
           TODAY=$(TZ=Africa/Cairo date +%F)

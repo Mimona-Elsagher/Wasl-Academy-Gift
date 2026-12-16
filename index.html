@@ -1215,14 +1215,19 @@
                 var lang = (typeof appState !== 'undefined' && appState.currentLang === 'en') ? 'en' : 'ar';
                 var user = waslPushSdk && waslPushSdk.User;
                 if (!user) return;
+                /* The subscription's own language field is what OneSignal uses to
+                   pick which language of a reminder body a device receives. It is
+                   set from the app's toggle, never from the phone's locale, and it
+                   defaults to Arabic because the app itself opens in Arabic. */
                 var p = null;
-                if (typeof user.addTag === 'function') {
-                    p = user.addTag('wasl_lang', lang);
-                } else if (typeof user.addTags === 'function') {
-                    var tags = {}; tags['wasl_lang'] = lang;
-                    p = user.addTags(tags);
+                if (typeof user.setLanguage === 'function') {
+                    p = user.setLanguage(lang);
                 }
                 if (p && typeof p.catch === 'function') p.catch(function () {});
+                if (typeof user.addTag === 'function') {
+                    var t = user.addTag('wasl_lang', lang);
+                    if (t && typeof t.catch === 'function') t.catch(function () {});
+                }
             } catch (e) {}
         }
 
@@ -1479,7 +1484,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.10';
+        var WASL_BUILD = '2026-12-17.11';
 
         (function () {
             var KEY = 'waslBuildReload';
