@@ -872,6 +872,32 @@
             try { updateUI(); } catch (e) {}
         }
 
+        /* A reminder opens the screen it is about, not just the app: the
+           notification carries a URL like ?open=azkar&wird=sabah, ?open=azkar&
+           wird=masaa or ?open=salawat, and the app reads it on load. The same
+           check runs when the app comes back to the front, so a tap that reuses
+           an already open app still lands on the right screen. */
+        var waslLastDeepLink = '';
+        function waslHandleDeepLink() {
+            try {
+                var params = new URLSearchParams(location.search || '');
+                var open = params.get('open');
+                if (!open) return;
+                var href = location.href;
+                if (waslLastDeepLink === href) return;
+                waslLastDeepLink = href;
+                appState.isLoggedIn = true;
+                try { updateUI(); } catch (e) {}
+                if (open === 'salawat') {
+                    try { switchTab('salawat'); } catch (e) {}
+                } else if (open === 'azkar') {
+                    try { switchTab('azkar'); } catch (e) {}
+                    var wird = (params.get('wird') === 'masaa') ? 'masaa' : 'sabah';
+                    setTimeout(function () { try { openAzkarSheet(wird); } catch (e) {} }, 200);
+                }
+            } catch (e) {}
+        }
+
         function checkRealDateAndDay() {
             try { waslCheckDayRollover(); } catch (e) {}
             const today = new Date();
@@ -1094,8 +1120,13 @@
         loadState();
         updateUI();
         checkRealDateAndDay();
-        document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
+        document.addEventListener('visibilitychange', function () {
+            if (document.hidden) { saveNow(); return; }
+            try { waslHandleDeepLink(); } catch (e) {}
+        });
         window.addEventListener('pagehide', saveNow);
+        if (document.readyState === 'complete') { setTimeout(waslHandleDeepLink, 0); }
+        else { window.addEventListener('load', function () { setTimeout(waslHandleDeepLink, 0); }, { once: true }); }
     </script>
     <script>
         /* ============================================================
@@ -1530,7 +1561,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.12';
+        var WASL_BUILD = '2026-12-17.13';
 
         (function () {
             var KEY = 'waslBuildReload';
