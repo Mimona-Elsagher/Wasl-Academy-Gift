@@ -1397,6 +1397,14 @@
                and opted in. */
             if (window.Notification && window.Notification.permission === 'granted') {
                 try { document.documentElement.setAttribute('data-wasl-push', 'granted'); } catch (e) {}
+                /* Permission is already there, so the device only has to be opted
+                   in. Without this the subscription exists but stays opted out, the
+                   card says on, and the next open says off. */
+                var subNow = null;
+                try { subNow = waslPushSdk && waslPushSdk.User && waslPushSdk.User.PushSubscription; } catch (e) {}
+                if (subNow && subNow.optedIn === false && typeof subNow.optIn === 'function') {
+                    try { Promise.resolve(subNow.optIn()).catch(function () {}); } catch (e) {}
+                }
                 waslConfirmSubscription(0);
                 return;
             }
@@ -1561,7 +1569,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.13';
+        var WASL_BUILD = '2026-12-17.14';
 
         (function () {
             var KEY = 'waslBuildReload';
