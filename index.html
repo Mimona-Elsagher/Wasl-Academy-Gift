@@ -1404,7 +1404,12 @@
                         OneSignal.init({
                             appId: WASL_ONESIGNAL_APP_ID,
                             safari_web_id: 'web.onesignal.auto.5d6ab6d2-4d0b-4ad8-b336-7f8ff3aff850',
-                            serviceWorkerPath: 'OneSignalSDKWorker.js',
+                            /* OneSignal resolves this against the ORIGIN ROOT,
+                               not the page, so on a GitHub Pages project page it
+                               asked for /OneSignalSDKWorker.js and got a 404,
+                               which meant it never registered its worker and no
+                               subscription was ever created. Absolute path. */
+                            serviceWorkerPath: '/Wasl-Academy-Gift/OneSignalSDKWorker.js',
                             /* This site is a GitHub Pages project page, so the
                                origin root belongs to another repo and does not
                                exist. Both the file and the scope are pinned to
@@ -1447,7 +1452,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.7';
+        var WASL_BUILD = '2026-12-17.8';
 
         (function () {
             var KEY = 'waslBuildReload';
