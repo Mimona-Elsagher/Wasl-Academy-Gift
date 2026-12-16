@@ -911,18 +911,59 @@
             }, 3000);
         }
 
-        function shareAppText() {
-            const textToCopy = "قال ﷺ: 'من دلّ على خير فله مثل أجر فاعله'. يسعدني أن أهديكم تطبيق (وَصْل المسلم الرقمي) المطور والمقدم كصدقة جارية من Wasl Academy لعدّ التسبيحات والأذكار اليومية والصلاة على النبي ﷺ. شاركنا الأجر وابدأ بالذكر الآن!";
-            const tempInput = document.createElement("textarea");
-            tempInput.value = textToCopy;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand("copy");
-            document.body.removeChild(tempInput);
-            const msg = appState.currentLang === 'ar'
-                ? "تم نسخ رسالة نشر الثواب بنجاح! يمكنك الآن إرسالها للجميع وجني الحسنات."
-                : "Remembrance sharing message copied successfully! You can send it now.";
-            showToast(msg);
+        var WASL_SHARE_URL = 'https://mimona-elsagher.github.io/Wasl-Academy-Gift/';
+
+        function waslShareText() {
+            return "قال ﷺ: من دلّ على خير فله مثل أجر فاعله.\n"
+                + "هذا تطبيق «وَصْل المسلم» لعدّ الأذكار والتسبيحات والصلاة على النبي ﷺ، صدقة جارية من Wasl Academy.\n"
+                + "شاركنا الأجر وابدأ بالذكر الآن.";
+        }
+
+        function waslCopyFallback(full) {
+            var done = false;
+            try {
+                var tempInput = document.createElement('textarea');
+                tempInput.value = full;
+                tempInput.setAttribute('readonly', '');
+                tempInput.style.position = 'fixed';
+                tempInput.style.top = '-1000px';
+                document.body.appendChild(tempInput);
+                tempInput.select();
+                tempInput.setSelectionRange(0, full.length);
+                done = document.execCommand('copy');
+                document.body.removeChild(tempInput);
+            } catch (e) { done = false; }
+            return done;
+        }
+
+        /* Shares through the phone's own share sheet when the browser has one.
+           If it does not, the link and message are copied and the person is told. */
+        async function shareAppText() {
+            var text = waslShareText();
+            var full = text + '\n' + WASL_SHARE_URL;
+            var ar = (typeof appState !== 'undefined' && appState.currentLang === 'ar');
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: 'وَصْل المسلم', text: text, url: WASL_SHARE_URL });
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            var copied = false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(full);
+                    copied = true;
+                }
+            } catch (e) { copied = false; }
+            if (!copied) copied = waslCopyFallback(full);
+
+            showToast(copied
+                ? (ar ? 'تم نسخ الرابط والرسالة، أرسلها لمن تحب 🌿' : 'Link and message copied, send it to whoever you like 🌿')
+                : (ar ? 'تعذّر النسخ، جرّب مرة أخرى' : 'Copy did not work, please try again'));
         }
 
         function updateUI() {
