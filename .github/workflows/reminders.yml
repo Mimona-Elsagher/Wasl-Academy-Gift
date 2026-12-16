@@ -38,6 +38,11 @@ jobs:
           APP_URL="https://mimona-elsagher.github.io/Wasl-Academy-Gift/"
           ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
 
+          # This app has no "Subscribed Users" segment (its default segments are Total/Active/
+          # Inactive/Engaged Users), and targeting a segment that does not exist fails the
+          # whole request with "All included players are not subscribed". "Total Users" is the
+          # one that covers every subscribed device.
+          #
           # OneSignal's docs say to pair delayed_option with throttle_rate_per_minute: 0,
           # but this plan is not entitled to throttling and the API rejects the request
           # with "This app is not entitled to use throttling". Leaving the field out works.
@@ -53,7 +58,7 @@ jobs:
                     --arg url "$APP_URL" \
                     --arg icon "$ICON" \
                     '{app_id: $app,
-                      included_segments: ["Subscribed Users"],
+                      included_segments: ["Total Users"],
                       headings: {ar: "وَصْل المسلم", en: "وَصْل المسلم"},
                       contents: {ar: $body, en: $body},
                       url: $url,
