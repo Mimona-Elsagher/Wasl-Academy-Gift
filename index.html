@@ -1220,6 +1220,33 @@
             }
         }
 
+        /* Called after the permission is granted. Looks for a real subscription
+           id for about ten seconds, then either shows the on state or the
+           honest failure state. */
+        function waslConfirmSubscription(tries) {
+            var id = '';
+            try {
+                var sub = waslPushSdk && waslPushSdk.User && waslPushSdk.User.PushSubscription;
+                id = (sub && sub.id) ? String(sub.id) : '';
+            } catch (e) { id = ''; }
+
+            if (id) {
+                waslReminderState = 'on';
+                waslRememberReminders(true);
+                waslRefreshReminderCard();
+                try { document.documentElement.setAttribute('data-wasl-push', 'subscribed:' + id); } catch (e) {}
+                return;
+            }
+
+            if (tries >= 10) {
+                waslReminderState = 'failed';
+                waslRefreshReminderCard();
+                try { document.documentElement.setAttribute('data-wasl-push', 'no-subscription'); } catch (e) {}
+                return;
+            }
+            setTimeout(function () { waslConfirmSubscription(tries + 1); }, 1000);
+        }
+
         function waslEnableReminders() {
             if (!waslPushReady || !waslPushSdk) {
                 /* The SDK did not finish loading. Try once more, then ask. */
@@ -1240,10 +1267,17 @@
                 }
                 permApi.requestPermission().then(function (permission) {
                     var granted = (permission === true || permission === 'granted');
-                    waslReminderState = granted ? 'on' : 'blocked';
-                    if (granted) { waslRememberReminders(true); }
-                    waslRefreshReminderCard();
-                    try { document.documentElement.setAttribute('data-wasl-push', granted ? 'granted' : 'denied'); } catch (e) {}
+                    if (!granted) {
+                        waslReminderState = 'blocked';
+                        waslRefreshReminderCard();
+                        try { document.documentElement.setAttribute('data-wasl-push', 'denied'); } catch (e) {}
+                        return;
+                    }
+                    try { document.documentElement.setAttribute('data-wasl-push', 'granted'); } catch (e) {}
+                    /* Permission is not the same as a subscription. OneSignal has to
+                       register this device with its own servers, so wait for the
+                       subscription id before telling the person it is on. */
+                    waslConfirmSubscription(0);
                 }).catch(function (err) {
                     try { document.documentElement.setAttribute('data-wasl-push', 'permission-error:' + (err && err.message ? err.message : 'unknown')); } catch (e) {}
                 });
@@ -1352,7 +1386,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.4';
+        var WASL_BUILD = '2026-12-17.5';
 
         (function () {
             var KEY = 'waslBuildReload';

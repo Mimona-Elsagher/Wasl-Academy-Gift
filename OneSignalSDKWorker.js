@@ -10,7 +10,7 @@ importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
    is deleted on activate, so an installed Home Screen app cannot get
    stuck on an old page.
 ------------------------------------------------------------------ */
-var WASL_CACHE = 'wasl-2026-12-17.4';
+var WASL_CACHE = 'wasl-2026-12-17.5';
 
 self.addEventListener('install', function () {
   self.skipWaiting();
