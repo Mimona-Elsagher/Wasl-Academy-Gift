@@ -38,6 +38,9 @@ jobs:
           APP_URL="https://mimona-elsagher.github.io/Wasl-Academy-Gift/"
           ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
 
+          # OneSignal's docs say to pair delayed_option with throttle_rate_per_minute: 0,
+          # but this plan is not entitled to throttling and the API rejects the request
+          # with "This app is not entitled to use throttling". Leaving the field out works.
           send () {
             local time_of_day="$1" body="$2"
             curl -sS -X POST https://api.onesignal.com/notifications \
@@ -57,8 +60,7 @@ jobs:
                       chrome_web_icon: $icon,
                       firefox_icon: $icon,
                       delayed_option: "timezone",
-                      delivery_time_of_day: $tod,
-                      throttle_rate_per_minute: 0}')"
+                      delivery_time_of_day: $tod}')"
             echo
           }
 
