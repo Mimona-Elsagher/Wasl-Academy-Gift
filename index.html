@@ -398,6 +398,25 @@
                     </div>
                 </div>
 
+            </section>
+
+            <!-- AZKAR SCREEN: the reminders first, then the daily adhkar -->
+            <section id="screenAzkar" class="p-4 space-y-4 hidden">
+
+                <!-- REMINDERS: always shown; the line depends on what the device can do -->
+                <div id="reminderCard" class="bg-white rounded-2xl p-4 border border-stone-200/60 shadow-sm" style="display:none">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <i class="fas fa-bell text-amber-600"></i>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-xs text-stone-800" id="reminderTitle"></h3>
+                                <p class="text-[10px] text-stone-400 font-medium" id="reminderStatus"></p>
+                            </div>
+                        </div>
+                        <button id="btnEnableReminders" onclick="waslReminderButton()" class="shrink-0 px-4 py-1.5 bg-stone-900 text-[#f4dfa2] text-[10px] font-bold rounded-lg cursor-pointer"></button>
+                    </div>
+                </div>
+
                 <!-- DAILY AZKAR -->
                 <div class="bg-white rounded-2xl p-4 border border-stone-200/60 shadow-sm">
                     <div class="flex items-center gap-2 mb-3">
@@ -424,19 +443,6 @@
                     </div>
                 </div>
 
-                <!-- REMINDERS: shown only when push is genuinely available on this device -->
-                <div id="reminderCard" class="bg-white rounded-2xl p-4 border border-stone-200/60 shadow-sm" style="display:none">
-                    <div class="flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <i class="fas fa-bell text-amber-600"></i>
-                            <div class="min-w-0">
-                                <h3 class="font-bold text-xs text-stone-800" id="reminderTitle"></h3>
-                                <p class="text-[10px] text-stone-400 font-medium" id="reminderStatus"></p>
-                            </div>
-                        </div>
-                        <button id="btnEnableReminders" onclick="waslReminderButton()" class="shrink-0 px-4 py-1.5 bg-stone-900 text-[#f4dfa2] text-[10px] font-bold rounded-lg cursor-pointer"></button>
-                    </div>
-                </div>
             </section>
 
             <!-- 3. PAGE 2: SALAWAT SCREEN -->
@@ -480,18 +486,21 @@
                 </div>
                 <button onclick="switchTab('tracker')" class="w-full py-3 bg-white border border-stone-200 hover:border-amber-300 text-stone-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
                     <i class="fas fa-arrow-right text-[10px] text-amber-600"></i>
-                    <span data-ar="التسبيح والأذكار" data-en="Tasbih &amp; Azkar">التسبيح والأذكار</span>
+                    <span data-ar="التسبيح" data-en="Tasbih">التسبيح</span>
                 </button>
             </section>
         </div>
 
         <!-- BOTTOM NAV -->
         <nav id="appNav" class="wasl-nav shrink-0 bg-stone-900 border-t border-amber-500/40 flex items-center justify-around hidden z-40 shadow-[0_-6px_20px_rgba(0,0,0,0.18)]">
-            <button onclick="switchTab('tracker')" id="navTabTracker" class="wasl-tab nav-active flex-1 cursor-pointer">
-                <i class="fas fa-dhikr nav-icon text-lg mb-0.5"></i><span class="text-[10px]" id="navT1" data-ar="التسبيح والأذكار" data-en="Tasbih & Azkar">التسبيح والأذكار</span>
-            </button>
             <button onclick="switchTab('salawat')" id="navTabSalawat" class="wasl-tab nav-idle flex-1 cursor-pointer">
-                <i class="fas fa-heart nav-icon text-lg mb-0.5"></i><span class="text-[10px]" id="navT2" data-ar="الصلاة على النبي" data-en="Salawat Portal">الصلاة على النبي</span>
+                <i class="fas fa-heart nav-icon text-lg mb-0.5"></i><span class="text-[10px] leading-tight" id="navT1" data-ar="الصلاة على النبي" data-en="Salawat">الصلاة على النبي</span>
+            </button>
+            <button onclick="switchTab('tracker')" id="navTabTracker" class="wasl-tab nav-active flex-1 cursor-pointer">
+                <i class="fas fa-dhikr nav-icon text-lg mb-0.5"></i><span class="text-[10px] leading-tight" id="navT2" data-ar="التسبيح" data-en="Tasbih">التسبيح</span>
+            </button>
+            <button onclick="switchTab('azkar')" id="navTabAzkar" class="wasl-tab nav-idle flex-1 cursor-pointer">
+                <i class="fas fa-book-open nav-icon text-lg mb-0.5"></i><span class="text-[10px] leading-tight" id="navT3" data-ar="الأذكار" data-en="Azkar">الأذكار</span>
             </button>
         </nav>
 
@@ -863,7 +872,7 @@
         function logout() { appState.isLoggedIn = false; updateUI(); }
 
         function waslSetActiveTab(name) {
-            const tabs = { tracker: 'navTabTracker', salawat: 'navTabSalawat' };
+            const tabs = { tracker: 'navTabTracker', salawat: 'navTabSalawat', azkar: 'navTabAzkar' };
             Object.keys(tabs).forEach(function (key) {
                 const el = document.getElementById(tabs[key]);
                 if (!el) return;
@@ -872,25 +881,24 @@
             });
         }
 
+        var WASL_TAB_SCREENS = { salawat: 'screenSalawat', tracker: 'screenTracker', azkar: 'screenAzkar' };
+
         function switchTab(tabName) {
-            const tBtn = document.getElementById('navTabTracker');
-            const sBtn = document.getElementById('navTabSalawat');
-            if (tabName === 'tracker') {
-                waslSetActiveTab('tracker');
-                document.getElementById('screenTracker').classList.remove('hidden');
-                document.getElementById('screenSalawat').classList.add('hidden');
-                document.getElementById('screenKahf').classList.add('hidden');
-            } else {
-                waslSetActiveTab('salawat');
-                document.getElementById('screenSalawat').classList.remove('hidden');
-                document.getElementById('screenTracker').classList.add('hidden');
-                document.getElementById('screenKahf').classList.add('hidden');
+            Object.keys(WASL_TAB_SCREENS).forEach(function (key) {
+                const el = document.getElementById(WASL_TAB_SCREENS[key]);
+                if (el) el.classList.toggle('hidden', key !== tabName);
+            });
+            document.getElementById('screenKahf').classList.add('hidden');
+            waslSetActiveTab(WASL_TAB_SCREENS[tabName] ? tabName : null);
+            if (tabName === 'azkar') {
+                try { waslRefreshReminderCard(); } catch (e) {}
             }
         }
 
         function openKahfScreen() {
-            document.getElementById('screenTracker').classList.add('hidden');
-            document.getElementById('screenSalawat').classList.add('hidden');
+            Object.keys(WASL_TAB_SCREENS).forEach(function (key) {
+                document.getElementById(WASL_TAB_SCREENS[key]).classList.add('hidden');
+            });
             document.getElementById('screenKahf').classList.remove('hidden');
             waslSetActiveTab(null);
         }
@@ -980,6 +988,7 @@
                 document.getElementById('screenAuth').classList.remove('hidden');
                 document.getElementById('screenTracker').classList.add('hidden');
                 document.getElementById('screenSalawat').classList.add('hidden');
+                document.getElementById('screenAzkar').classList.add('hidden');
                 document.getElementById('appHeader').classList.add('hidden');
                 document.getElementById('appNav').classList.add('hidden');
                 return;
@@ -989,6 +998,7 @@
             document.getElementById('appHeader').classList.remove('hidden');
             document.getElementById('appNav').classList.remove('hidden');
             if (document.getElementById('screenSalawat').classList.contains('hidden')
+                && document.getElementById('screenAzkar').classList.contains('hidden')
                 && document.getElementById('screenKahf').classList.contains('hidden')) {
                 document.getElementById('screenTracker').classList.remove('hidden');
             }
