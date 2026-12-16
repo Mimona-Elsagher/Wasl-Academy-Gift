@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Wasl Al-Muslim</title>
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-title" content="وَصْل المسلم">
+    <meta name="apple-mobile-web-app-title" content="Wasl Al-Muslim">
     <link rel="apple-touch-icon" href="icon.png">
     <link rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1265,7 +1265,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.1';
+        var WASL_BUILD = '2026-12-17.2';
 
         (function () {
             var KEY = 'waslBuildReload';
@@ -1300,6 +1300,49 @@
                whenever it comes back to the front. */
             document.addEventListener('visibilitychange', function () {
                 if (!document.hidden) checkForNewBuild();
+            });
+        })();
+
+        /* ============================================================
+           SERVICE WORKER - one worker in this scope, shared with OneSignal,
+           network-first for the page itself (see OneSignalSDKWorker.js).
+           Without a worker an installed iOS app can sit on an old page for
+           as long as it likes; with one, every load asks the server.
+        ============================================================ */
+        (function () {
+            if (!('serviceWorker' in navigator)) return;
+
+            var SW_RELOAD_KEY = 'waslSWReload';
+            var hadController = !!navigator.serviceWorker.controller;
+
+            function keepFresh() {
+                navigator.serviceWorker.getRegistration()
+                    .then(function (reg) {
+                        if (reg) { try { reg.update(); } catch (e) {} return; }
+                        return navigator.serviceWorker.register('OneSignalSDKWorker.js', { scope: './' })
+                            .then(function (r) { try { r.update(); } catch (e) {} })
+                            .catch(function () {});
+                    })
+                    .catch(function () {});
+            }
+
+            /* A new worker taking over means a new build: reload once, and only
+               for someone who already had a page loaded, so a first visit does
+               not flash. */
+            navigator.serviceWorker.addEventListener('controllerchange', function () {
+                if (!hadController) { hadController = true; return; }
+                try {
+                    if (sessionStorage.getItem(SW_RELOAD_KEY)) return;
+                    sessionStorage.setItem(SW_RELOAD_KEY, '1');
+                } catch (e) {}
+                location.reload();
+            });
+
+            if (document.readyState === 'complete') { setTimeout(keepFresh, 1500); }
+            else { window.addEventListener('load', function () { setTimeout(keepFresh, 1500); }, { once: true }); }
+
+            document.addEventListener('visibilitychange', function () {
+                if (!document.hidden) keepFresh();
             });
         })();
     </script>
