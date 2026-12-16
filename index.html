@@ -1083,6 +1083,7 @@
                 offButton: 'تشغيل التذكير',
                 failed: 'تعذّر تشغيل التذكيرات الآن، اضغط للمحاولة مرة أخرى',
                 failedButton: 'حاول مرة أخرى',
+                working: 'جارٍ...',
                 install: 'التذكيرات تعمل بعد إضافة التطبيق إلى الشاشة الرئيسية',
                 installButton: 'أضف إلى الشاشة الرئيسية',
                 iosOld: 'التذكيرات تحتاج iOS 16.4 أو أحدث',
@@ -1099,6 +1100,7 @@
                 offButton: 'Turn reminders back on',
                 failed: 'Reminders could not start just now, tap to try again',
                 failedButton: 'Try again',
+                working: 'Working...',
                 install: 'Reminders work once the app is added to the Home Screen',
                 installButton: 'Add to Home Screen',
                 iosOld: 'Reminders need iOS 16.4 or newer',
@@ -1147,6 +1149,9 @@
                 btn.innerText = t.offButton;
                 btn.style.display = '';
                 btn.disabled = false;
+            } else if (waslReminderState === 'working') {
+                status.innerText = t.working;
+                btn.style.display = 'none';
             } else if (waslReminderState === 'failed') {
                 status.innerText = t.failed;
                 btn.innerText = t.failedButton;
@@ -1165,16 +1170,33 @@
                 try { shareAppText(); } catch (e) {}
                 return;
             }
-            if (waslReminderState === 'on') { waslSetReminders(false); return; }
-            if (waslReminderState === 'off') { waslSetReminders(true); return; }
+            if (waslReminderState === 'on') { waslShowWorking(); waslSetReminders(false); return; }
+            if (waslReminderState === 'off') { waslShowWorking(); waslSetReminders(true); return; }
+            waslShowWorking();
             waslEnableReminders();
         }
 
         /* OneSignal keeps the on/off choice for the subscription itself, so it
            survives a reload; the local flag is only a hint for the moments when
            the SDK has not finished loading yet. */
+        function waslShowWorking() {
+            waslReminderState = 'working';
+            waslRefreshReminderCard();
+        }
+
         function waslRememberReminders(on) {
             try { localStorage.setItem('waslRemindersOn', on ? '1' : '0'); } catch (e) {}
+        }
+
+        function waslRememberSubscription(id) {
+            try {
+                if (id) { localStorage.setItem('waslPushSubId', String(id)); }
+                else { localStorage.removeItem('waslPushSubId'); }
+            } catch (e) {}
+        }
+
+        function waslRememberedSubscription() {
+            try { return localStorage.getItem('waslPushSubId') || ''; } catch (e) { return ''; }
         }
 
         function waslRememberedReminders() {
@@ -1194,6 +1216,10 @@
                 Promise.resolve(p).then(function () {
                     waslReminderState = on ? 'on' : 'off';
                     waslRememberReminders(on);
+                    if (!on) { waslRememberSubscription(''); }
+                    else {
+                        try { waslRememberSubscription((sub && sub.id) ? sub.id : waslRememberedSubscription()); } catch (e) {}
+                    }
                     waslRefreshReminderCard();
                 }).catch(function () {
                     waslReminderState = 'failed';
@@ -1233,6 +1259,7 @@
             if (id) {
                 waslReminderState = 'on';
                 waslRememberReminders(true);
+                waslRememberSubscription(id);
                 waslRefreshReminderCard();
                 try { document.documentElement.setAttribute('data-wasl-push', 'subscribed:' + id); } catch (e) {}
                 return;
@@ -1315,9 +1342,21 @@
                     waslReminderState = 'unsupported';
                     why = 'no-push-api';
                 } else {
-                    waslReminderState = 'loading';
+                    /* If this phone already allowed notifications and had a real
+                       subscription, show that straight away rather than an empty
+                       card while the SDK loads. The SDK corrects it below. */
+                    var rememberedId = waslRememberedSubscription();
+                    var grantedNow = !!(window.Notification && window.Notification.permission === 'granted');
+                    if (rememberedId && grantedNow) {
+                        waslReminderState = 'on';
+                        why = 'remembered-subscription';
+                    } else if (rememberedId && !grantedNow) {
+                        waslReminderState = 'available';
+                        why = 'remembered-but-permission-gone';
+                    } else {
+                        waslReminderState = 'loading';
+                    }
                     canBoot = true;
-                    why = 'booting';
                 }
                 waslRefreshReminderCard();
             } catch (e) {
@@ -1334,7 +1373,9 @@
             setTimeout(function () {
                 if (waslReminderState === 'hidden' || waslReminderState === 'loading') {
                     waslPushNeedsRetry = true;
-                    waslReminderState = (waslRememberedReminders() === '0') ? 'off' : 'available';
+                    if (waslReminderState === 'hidden') {
+                        waslReminderState = (waslRememberedReminders() === '0') ? 'off' : 'available';
+                    }
                     try { waslRefreshReminderCard(); } catch (e) {}
                     try { document.documentElement.setAttribute('data-wasl-push', 'sdk-timeout'); } catch (e) {}
                 }
@@ -1352,12 +1393,20 @@
                             appId: WASL_ONESIGNAL_APP_ID,
                             safari_web_id: 'web.onesignal.auto.5d6ab6d2-4d0b-4ad8-b336-7f8ff3aff850',
                             serviceWorkerPath: 'OneSignalSDKWorker.js',
+                            /* This site is a GitHub Pages project page, so the
+                               origin root belongs to another repo and does not
+                               exist. Both the file and the scope are pinned to
+                               the project folder instead of the origin root. */
+                            serviceWorkerParam: { scope: '/Wasl-Academy-Gift/' },
                             notifyButton: { enable: false },
                             promptOptions: { slidedown: { prompts: [] } }
                         }).then(function () {
                             waslPushReady = true;
                             try { document.documentElement.setAttribute('data-wasl-push', 'ready'); } catch (e) {}
                             waslReminderState = waslStateFromSdk();
+                            if (waslReminderState === 'on') {
+                                try { waslRememberSubscription((waslPushSdk.User && waslPushSdk.User.PushSubscription) ? waslPushSdk.User.PushSubscription.id : ''); } catch (e) {}
+                            }
                             waslRefreshReminderCard();
                         }).catch(function () {});
                     });
@@ -1386,7 +1435,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.5';
+        var WASL_BUILD = '2026-12-17.6';
 
         (function () {
             var KEY = 'waslBuildReload';
