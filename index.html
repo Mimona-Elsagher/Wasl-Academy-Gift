@@ -1069,6 +1069,8 @@
                 onButton: 'مفعّل ✓',
                 install: 'التذكيرات تعمل بعد إضافة التطبيق إلى الشاشة الرئيسية',
                 installButton: 'أضف إلى الشاشة الرئيسية',
+                iosOld: 'التذكيرات تحتاج iOS 16.4 أو أحدث',
+                unsupported: 'التذكيرات تحتاج متصفحًا يدعم الإشعارات',
                 blocked: 'التذكيرات مقفولة من إعدادات المتصفح'
             },
             en: {
@@ -1079,6 +1081,8 @@
                 onButton: 'On ✓',
                 install: 'Reminders work once the app is added to the Home Screen',
                 installButton: 'Add to Home Screen',
+                iosOld: 'Reminders need iOS 16.4 or newer',
+                unsupported: 'Reminders need a browser that supports notifications',
                 blocked: 'Reminders are blocked in the browser settings'
             }
         };
@@ -1099,6 +1103,15 @@
                 btn.innerText = t.button;
                 btn.style.display = '';
                 btn.disabled = false;
+            } else if (waslReminderState === 'ios-old') {
+                status.innerText = t.iosOld;
+                btn.style.display = 'none';
+            } else if (waslReminderState === 'unsupported') {
+                status.innerText = t.unsupported;
+                btn.style.display = 'none';
+            } else if (waslReminderState === 'loading') {
+                status.innerText = t.available;
+                btn.style.display = 'none';
             } else if (waslReminderState === 'ios-install') {
                 status.innerText = t.install;
                 btn.innerText = t.installButton;
@@ -1136,23 +1149,48 @@
         }
 
         (function () {
-            if (!WASL_ONESIGNAL_APP_ID || WASL_ONESIGNAL_APP_ID.indexOf('PLACEHOLDER') === 0) return;
-            if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
-            var ua = navigator.userAgent || '';
-            var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            var standalone = window.navigator.standalone === true
-                || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-            /* On iOS only the installed Home Screen app can ask for permission.
-               A Safari tab therefore keeps the card, with an instruction and a
-               button that opens the share sheet, which is where "Add to Home
-               Screen" lives. Hiding it made iPhone visitors think the feature
-               did not exist. The SDK still does not load here: a tab cannot
-               subscribe anyway. */
-            if (isIOS && !standalone) {
-                waslReminderState = 'ios-install';
+            /* The card is shown on every device. What it says depends on what the
+               device can actually do, so nobody is left staring at an empty gap
+               where the reminders should be. No early return leaves it hidden. */
+            var canBoot = false;
+            try {
+                var hasAppId = !!WASL_ONESIGNAL_APP_ID && WASL_ONESIGNAL_APP_ID.indexOf('PLACEHOLDER') !== 0;
+                var ua = navigator.userAgent || '';
+                var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                var standalone = window.navigator.standalone === true
+                    || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+                var canPush = ('Notification' in window) && ('serviceWorker' in navigator) && ('PushManager' in window);
+
+                if (!hasAppId) {
+                    waslReminderState = 'unsupported';
+                } else if (isIOS && !standalone) {
+                    /* A Safari tab cannot subscribe on iOS; the share sheet is
+                       where "Add to Home Screen" lives. */
+                    waslReminderState = 'ios-install';
+                } else if (isIOS && !canPush) {
+                    waslReminderState = 'ios-old';
+                } else if (!canPush) {
+                    waslReminderState = 'unsupported';
+                } else {
+                    waslReminderState = 'loading';
+                    canBoot = true;
+                }
                 waslRefreshReminderCard();
-                return;
+            } catch (e) {
+                waslReminderState = 'unsupported';
+                try { waslRefreshReminderCard(); } catch (e2) {}
             }
+
+            /* Last resort: if for any reason no state was chosen, say so rather
+               than showing nothing at all. */
+            setTimeout(function () {
+                if (waslReminderState === 'hidden' || waslReminderState === 'loading') {
+                    waslReminderState = 'unsupported';
+                    try { waslRefreshReminderCard(); } catch (e) {}
+                }
+            }, 8000);
+
+            if (!canBoot) return;
 
             function waslBootPush() {
                 try {
