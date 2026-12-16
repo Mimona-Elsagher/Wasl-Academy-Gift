@@ -1,15 +1,23 @@
 name: Wasl reminders
 
-# OneSignal cannot repeat a reminder on a clock schedule by itself, so this job
-# asks it, once a day, to deliver at each person's own local time.
-# The job's own run time does not matter for accuracy: OneSignal delivers at the
-# local hour named in the request, so a late run does not make a reminder late.
+# The approved schedule, every time in Africa/Cairo wall-clock time:
+#   every day   07:00  adhkar of the morning
+#               16:00  adhkar of the evening
+#   Friday      00:00  salawat on the Prophet   (the first minutes of Friday)
+#               01:00  salawat on the Prophet
+#
+# Two triggers, because Friday 00:00 belongs to the very start of Friday:
+#   - 03:00 UTC daily  = 05:00 Cairo: queues that day's 07:00 and 16:00.
+#   - 20:00 UTC Thursday = 22:00 Cairo: queues Friday's 00:00 and 01:00, two
+#     hours before midnight, so a late run still lands before the slot.
+#
+# The API is given an explicit UTC send_after. OneSignal's own timezone
+# delivery (delayed_option) delivered immediately in this app, so it is not used.
 
 on:
   schedule:
-    - cron: '10 10 * * *'   # every day, 10:00 UTC: the two adhkar
-    - cron: '10 10 * * 4'   # Thursday: the Friday-midnight salawat
-    - cron: '0 6 * * 5'     # Friday, 06:00 UTC: the Friday 13:00 salawat
+    - cron: '0 3 * * *'    # 05:00 Cairo, every day: the two adhkar
+    - cron: '0 20 * * 4'   # 22:00 Cairo Thursday: Friday's two salawat
   workflow_dispatch:
 
 jobs:
@@ -38,23 +46,18 @@ jobs:
           APP_URL="https://mimona-elsagher.github.io/Wasl-Academy-Gift/"
           ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
 
-          # This app has no "Subscribed Users" segment (its default segments are Total/Active/
-          # Inactive/Engaged Users), and targeting a segment that does not exist fails the
-          # whole request with "All included players are not subscribed". "Total Users" is the
-          # one that covers every subscribed device.
-          #
-          # OneSignal's docs say to pair delayed_option with throttle_rate_per_minute: 0,
-          # but this plan is not entitled to throttling and the API rejects the request
-          # with "This app is not entitled to use throttling". Leaving the field out works.
+          # "Total Users" is the only segment in this app that covers every
+          # subscribed device; a segment that does not exist fails the request.
           send () {
-            local time_of_day="$1" body="$2"
+            local send_after="$1" body="$2"
+            echo "--- $send_after  ::  $body"
             curl -sS -X POST https://api.onesignal.com/notifications \
               -H "Content-Type: application/json; charset=utf-8" \
               -H "Authorization: Key ${ONESIGNAL_REST_KEY}" \
               -d "$(jq -n \
                     --arg app "$ONESIGNAL_APP_ID" \
                     --arg body "$body" \
-                    --arg tod "$time_of_day" \
+                    --arg sa "$send_after" \
                     --arg url "$APP_URL" \
                     --arg icon "$ICON" \
                     '{app_id: $app,
@@ -64,20 +67,50 @@ jobs:
                       url: $url,
                       chrome_web_icon: $icon,
                       firefox_icon: $icon,
-                      delayed_option: "timezone",
-                      delivery_time_of_day: $tod}')"
+                      send_after: $sa}')"
             echo
           }
 
-          if [ "$EVENT" = "10 10 * * *" ] || [ -z "$EVENT" ]; then
-            send "7:00AM" "أذكار الصباح — ابدأ يومك بذكر الله"
-            send "4:00PM" "أذكار المساء — لا تنسَ وردك منها اليوم"
-          fi
+          # A Cairo wall-clock time on a given Cairo date, as the UTC string the
+          # API expects. GNU date's TZ= prefix inside -d is what does the
+          # conversion; setting TZ= as an environment variable does not affect
+          # how -d parses its input.
+          cairo_at () {
+            date -u -d "TZ=\"Africa/Cairo\" $1 $2:00" +'%Y-%m-%d %H:%M:%S GMT+0000'
+          }
 
-          if [ "$EVENT" = "10 10 * * 4" ]; then
-            send "12:00AM" "جمعة مباركة — صلِّ على النبي ﷺ"
-          fi
+          # Queue a slot only if it is still ahead of us.
+          at_time () {
+            local date="$1" hhmm="$2" body="$3" sa
+            sa=$(cairo_at "$date" "$hhmm")
+            if [ "$(date -d "$sa" +%s)" -le "$(date +%s)" ]; then
+              echo "skip $date $hhmm Cairo ($sa) - already past"
+              return 0
+            fi
+            send "$sa" "$body"
+          }
 
-          if [ "$EVENT" = "0 6 * * 5" ]; then
-            send "1:00PM" "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة"
-          fi
+          TODAY=$(TZ=Africa/Cairo date +%F)
+          TOMORROW=$(TZ=Africa/Cairo date -d tomorrow +%F)
+          echo "Cairo today: $TODAY   tomorrow: $TOMORROW   trigger: ${EVENT:-manual}"
+
+          adhkar () {
+            at_time "$TODAY" 07:00 "أذكار الصباح — ابدأ يومك بذكر الله"
+            at_time "$TODAY" 16:00 "أذكار المساء — لا تنسَ وردك منها اليوم"
+          }
+
+          friday_salawat () {
+            # Tomorrow must actually be Friday in Cairo.
+            if [ "$(TZ=Africa/Cairo date -d tomorrow +%u)" != "5" ]; then
+              echo "tomorrow ($TOMORROW) is not Friday in Cairo; no salawat queued"
+              return 0
+            fi
+            at_time "$TOMORROW" 00:00 "جمعة مباركة — صلِّ على النبي ﷺ"
+            at_time "$TOMORROW" 01:00 "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة"
+          }
+
+          case "${EVENT:-}" in
+            "0 3 * * *")  adhkar ;;
+            "0 20 * * 4") friday_salawat ;;
+            *)            adhkar; friday_salawat ;;   # manual run: both, guards keep it safe
+          esac
