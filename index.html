@@ -524,6 +524,10 @@
 
         /* ---------- PERSISTENCE ---------- */
         const STORE_KEY = 'wasl_state_v1';
+        /* Progress inside the adhkar sheet, per type, kept only for the current
+           local day. The tasbih and salawat counters never live here. */
+        var waslAzkarProgress = { sabah: null, masaa: null };
+        var waslDayStamp = null;
         function todayKey() {
             const d = new Date();
             return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -534,21 +538,32 @@
                 if (!raw) return;
                 const saved = JSON.parse(raw);
                 if (saved.counters) {
+                    /* The counters are not tied to a day: they keep their value
+                       until the person clears them. Only the two adhkar marks and
+                       the progress inside the adhkar sheet belong to one day. */
                     appState.counters.tasbih  = Number(saved.counters.tasbih)  || 0;
                     appState.counters.salawat = Number(saved.counters.salawat) || 0;
                     if (saved.day === todayKey()) {
                         appState.counters.sabahDone = !!saved.counters.sabahDone;
                         appState.counters.masaaDone = !!saved.counters.masaaDone;
+                        if (saved.azkar && typeof saved.azkar === 'object') {
+                            waslAzkarProgress = {
+                                sabah: Array.isArray(saved.azkar.sabah) ? saved.azkar.sabah.slice() : null,
+                                masaa: Array.isArray(saved.azkar.masaa) ? saved.azkar.masaa.slice() : null
+                            };
+                        }
                     }
                 }
+                waslDayStamp = saved.day || todayKey();
                 if (saved.lang === 'en') appState.currentLang = 'en';
             } catch (e) { /* storage disabled / private mode: run in memory */ }
         }
         function saveNow() {
             try {
                 localStorage.setItem(STORE_KEY, JSON.stringify({
-                    day: todayKey(),
+                    day: waslDayStamp,
                     counters: appState.counters,
+                    azkar: waslAzkarProgress,
                     lang: appState.currentLang
                 }));
             } catch (e) {}
@@ -734,7 +749,10 @@
             currentAzkarType = type;
             const lang = appState.currentLang;
             const data = azkarData[type];
-            azkarCounters = data.list.map(() => 0);
+            var savedProgress = waslAzkarProgress[type];
+            azkarCounters = (savedProgress && savedProgress.length === data.list.length)
+                ? savedProgress.slice()
+                : data.list.map(() => 0);
             document.getElementById('sheet-title').textContent = data.title[lang];
             document.getElementById('azkar-done-footer').style.display = 'none';
             renderAzkarList();
@@ -791,6 +809,8 @@
             const data = azkarData[currentAzkarType];
             if (azkarCounters[i] >= data.list[i].repeat) return;
             azkarCounters[i]++;
+            waslAzkarProgress[currentAzkarType] = azkarCounters.slice();
+            saveState();
             const z = data.list[i];
             const done = azkarCounters[i] >= z.repeat;
             const lang = appState.currentLang;
@@ -836,7 +856,24 @@
         /* ============================================================
            ORIGINAL APP LOGIC (unchanged)
         ============================================================ */
+        /* The two adhkar marks and the progress inside the adhkar sheet belong to
+           one local day: the adhkar are said again every day. Everything else
+           (the tasbih counter, the salawat counter, the language, the reminder
+           switch) is left exactly as it was. todayKey() reads the device's own
+           local date, so the boundary is the person's midnight, not UTC. */
+        function waslCheckDayRollover() {
+            var today = todayKey();
+            if (waslDayStamp === today) return;
+            waslDayStamp = today;
+            appState.counters.sabahDone = false;
+            appState.counters.masaaDone = false;
+            waslAzkarProgress = { sabah: null, masaa: null };
+            saveNow();
+            try { updateUI(); } catch (e) {}
+        }
+
         function checkRealDateAndDay() {
+            try { waslCheckDayRollover(); } catch (e) {}
             const today = new Date();
             const isFriday = (today.getDay() === 5);
             document.getElementById('fridayCard').classList.toggle('hidden', !isFriday);
@@ -1323,6 +1360,15 @@
                OneSignal.Notify no longer exists. Asking the old name threw, the
                catch swallowed it, and the button looked dead. Try both names so
                an older SDK still works, and say something if neither exists. */
+            /* Once the permission is granted it must never be asked for again:
+               asking is what shows the prompt, and a granted permission needs no
+               prompt at all. Go straight to making sure this device is registered
+               and opted in. */
+            if (window.Notification && window.Notification.permission === 'granted') {
+                try { document.documentElement.setAttribute('data-wasl-push', 'granted'); } catch (e) {}
+                waslConfirmSubscription(0);
+                return;
+            }
             try {
                 var permApi = waslPushSdk.Notifications || waslPushSdk.Notify || null;
                 if (!permApi || typeof permApi.requestPermission !== 'function') {
@@ -1484,7 +1530,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.11';
+        var WASL_BUILD = '2026-12-17.12';
 
         (function () {
             var KEY = 'waslBuildReload';
