@@ -1,0 +1,12 @@
+Reminders are ON.
+
+The scheduled job (.github/workflows/reminders.yml) sends these, each in the
+person's own local time:
+
+  07:00 every day   أذكار الصباح
+  16:00 every day   أذكار المساء
+  00:00 on Friday   جمعة مباركة
+  13:00 on Friday   تذكير بالصلاة على النبي
+
+To stop every reminder, delete this file. The job checks for it before sending
+anything, so deleting it takes effect on the next run.
