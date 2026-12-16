@@ -434,7 +434,7 @@
                                 <p class="text-[10px] text-stone-400 font-medium" id="reminderStatus"></p>
                             </div>
                         </div>
-                        <button id="btnEnableReminders" onclick="waslEnableReminders()" class="shrink-0 px-4 py-1.5 bg-stone-900 text-[#f4dfa2] text-[10px] font-bold rounded-lg cursor-pointer"></button>
+                        <button id="btnEnableReminders" onclick="waslReminderButton()" class="shrink-0 px-4 py-1.5 bg-stone-900 text-[#f4dfa2] text-[10px] font-bold rounded-lg cursor-pointer"></button>
                     </div>
                 </div>
             </section>
@@ -1067,6 +1067,8 @@
                 button: 'شغّل التذكير',
                 on: 'التذكيرات مفعّلة على هذا الجهاز',
                 onButton: 'مفعّل ✓',
+                install: 'التذكيرات تعمل بعد إضافة التطبيق إلى الشاشة الرئيسية',
+                installButton: 'أضف إلى الشاشة الرئيسية',
                 blocked: 'التذكيرات مقفولة من إعدادات المتصفح'
             },
             en: {
@@ -1075,6 +1077,8 @@
                 button: 'Turn on reminders',
                 on: 'Reminders are on for this device',
                 onButton: 'On ✓',
+                install: 'Reminders work once the app is added to the Home Screen',
+                installButton: 'Add to Home Screen',
                 blocked: 'Reminders are blocked in the browser settings'
             }
         };
@@ -1095,6 +1099,11 @@
                 btn.innerText = t.button;
                 btn.style.display = '';
                 btn.disabled = false;
+            } else if (waslReminderState === 'ios-install') {
+                status.innerText = t.install;
+                btn.innerText = t.installButton;
+                btn.style.display = '';
+                btn.disabled = false;
             } else if (waslReminderState === 'on') {
                 status.innerText = t.on;
                 btn.innerText = t.onButton;
@@ -1104,6 +1113,16 @@
                 status.innerText = t.blocked;
                 btn.style.display = 'none';
             }
+        }
+
+        /* On an iPhone the button opens the share sheet, because that is where
+           "Add to Home Screen" lives; inside the installed app it asks for push. */
+        function waslReminderButton() {
+            if (waslReminderState === 'ios-install') {
+                try { shareAppText(); } catch (e) {}
+                return;
+            }
+            waslEnableReminders();
         }
 
         function waslEnableReminders() {
@@ -1123,9 +1142,17 @@
             var isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
             var standalone = window.navigator.standalone === true
                 || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-            /* On iOS only the installed Home Screen app can ask for permission,
-               so a Safari tab gets no button at all rather than a dead one. */
-            if (isIOS && !standalone) return;
+            /* On iOS only the installed Home Screen app can ask for permission.
+               A Safari tab therefore keeps the card, with an instruction and a
+               button that opens the share sheet, which is where "Add to Home
+               Screen" lives. Hiding it made iPhone visitors think the feature
+               did not exist. The SDK still does not load here: a tab cannot
+               subscribe anyway. */
+            if (isIOS && !standalone) {
+                waslReminderState = 'ios-install';
+                waslRefreshReminderCard();
+                return;
+            }
 
             function waslBootPush() {
                 try {
