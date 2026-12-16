@@ -1157,12 +1157,28 @@
                 try { if (typeof waslBootPushFn === 'function') waslBootPushFn(); } catch (e) {}
                 return;
             }
+            /* OneSignal v16 renamed this: it is OneSignal.Notifications now, and
+               OneSignal.Notify no longer exists. Asking the old name threw, the
+               catch swallowed it, and the button looked dead. Try both names so
+               an older SDK still works, and say something if neither exists. */
             try {
-                waslPushSdk.Notify.requestPermission().then(function (permission) {
-                    waslReminderState = (permission === 'granted') ? 'on' : 'blocked';
+                var permApi = waslPushSdk.Notifications || waslPushSdk.Notify || null;
+                if (!permApi || typeof permApi.requestPermission !== 'function') {
+                    waslReminderState = 'blocked';
                     waslRefreshReminderCard();
-                }).catch(function () {});
-            } catch (e) {}
+                    return;
+                }
+                permApi.requestPermission().then(function (permission) {
+                    var granted = (permission === true || permission === 'granted');
+                    waslReminderState = granted ? 'on' : 'blocked';
+                    waslRefreshReminderCard();
+                    try { document.documentElement.setAttribute('data-wasl-push', granted ? 'granted' : 'denied'); } catch (e) {}
+                }).catch(function (err) {
+                    try { document.documentElement.setAttribute('data-wasl-push', 'permission-error:' + (err && err.message ? err.message : 'unknown')); } catch (e) {}
+                });
+            } catch (e) {
+                try { document.documentElement.setAttribute('data-wasl-push', 'permission-threw:' + (e && e.message ? e.message : 'unknown')); } catch (e2) {}
+            }
         }
 
         (function () {
@@ -1265,7 +1281,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.2';
+        var WASL_BUILD = '2026-12-17.3';
 
         (function () {
             var KEY = 'waslBuildReload';
