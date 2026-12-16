@@ -1239,7 +1239,9 @@
                 var granted = !!(window.Notification && window.Notification.permission === 'granted');
                 if (!granted) return 'available';
                 var sub = waslPushSdk && waslPushSdk.User && waslPushSdk.User.PushSubscription;
-                if (sub && sub.optedIn === false) return 'off';
+                if (!sub) return 'available';          /* nothing to be on yet */
+                if (sub.optedIn === false) return 'off';
+                if (!sub.id) return 'available';        /* allowed, but not registered */
                 return 'on';
             } catch (e) {
                 return 'available';
@@ -1452,7 +1454,7 @@
            quietly, and reloads once when a newer build is on the server.
            It never reloads twice for the same build, so it cannot loop.
         ============================================================ */
-        var WASL_BUILD = '2026-12-17.8';
+        var WASL_BUILD = '2026-12-17.9';
 
         (function () {
             var KEY = 'waslBuildReload';
