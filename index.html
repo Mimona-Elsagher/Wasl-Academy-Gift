@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Wasl Al-Muslim</title>
     <link rel="apple-touch-icon" href="icon.png">
+    <link rel="manifest" href="manifest.json">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -243,7 +244,7 @@
                         </div>
                         <h2 class="text-2xl font-black text-stone-900 tracking-tight" id="giftTitle" data-ar="أكاديمية وَصْل" data-en="Wasl Academy">أكاديمية وَصْل</h2>
                         <p class="text-amber-600 text-sm font-bold mt-1" id="giftPromo" data-ar="🎁 تقدم لكم هدية خاصة 🎁" data-en="🎁 Presents a Special Gift 🎁">🎁 تقدم لكم هدية خاصة 🎁</p>
-                        <p class="text-stone-500 text-xs font-semibold mt-2 max-w-[290px] leading-relaxed" id="giftSubtitle" data-ar="يسعدنا أن نهديكم تطبيق وَصْل المسلم الرقمي ليكون صدقة جارية لنا ولكم" data-en="We are pleased to gift you Wasl Al-Muslim app to be a running charity for us and you">يسعدنا أن نهديكم تطبيق زاد المسلم الرقمي ليكون صدقة جارية لنا ولكم</p>
+                        <p class="text-stone-500 text-xs font-semibold mt-2 max-w-[290px] leading-relaxed" id="giftSubtitle" data-ar="يسعدنا أن نهديكم تطبيق وَصْل المسلم الرقمي ليكون صدقة جارية لنا ولكم" data-en="We are pleased to gift you Wasl Al-Muslim app to be a running charity for us and you">يسعدنا أن نهديكم تطبيق وَصْل المسلم الرقمي ليكون صدقة جارية لنا ولكم</p>
                     </div>
 
                     <div class="bg-white rounded-2xl border border-stone-200/80 p-5 shadow-sm text-center space-y-4">
@@ -290,7 +291,7 @@
                     </div>
                     <h3 class="text-xs font-bold text-stone-200 mb-2" id="fridayQuote" data-ar="تذكير بالصلاة على النبي" data-en="A Reminder to Send Blessings Upon the Prophet">تذكير بالصلاة على النبي</h3>
                     <div class="w-full rounded-xl overflow-hidden bg-black/40 aspect-video">
-                        <iframe class="w-full h-full" src="https://https://youtube.com/shorts/lGKVD4ZItC0?si=NoSEC8_EFg0LvDjX" title="Quran recitation" frameborder="0" allowfullscreen></iframe>
+                        <iframe class="w-full h-full" src="https://www.youtube.com/embed/lGKVD4ZItC0" title="Quran recitation" frameborder="0" allowfullscreen></iframe>
                     </div>
                 </div>
 
@@ -389,6 +390,23 @@
                     </div>
                 </div>
             </section>
+
+            <!-- 4. PAGE 3: FRIDAY AL-KAHF SCREEN -->
+            <section id="screenKahf" class="p-4 space-y-4 hidden flex-1 flex flex-col justify-center">
+                <div class="bg-gradient-to-r from-stone-800 to-stone-900 rounded-2xl p-4 text-white shadow-md border border-stone-700">
+                    <span class="bg-amber-500/20 text-amber-300 border border-amber-400/30 text-[10px] px-2 py-0.5 rounded-md font-bold" id="badgeKahf" data-ar="سُنّة يوم الجمعة المباركة 🕋" data-en="Friday Sunnah Actions 🕋">سُنّة يوم الجمعة المباركة 🕋</span>
+                    <h3 class="text-sm font-black text-amber-300 mt-3" id="kahfSalawatLine" data-ar="اللهم صلِّ وسلّم على نبينا محمد" data-en="Allahumma Salli Wa Sallim Alaa Muhammad">اللهم صلِّ وسلّم على نبينا محمد</h3>
+                    <p class="text-[10px] text-stone-400 font-bold mt-1" id="kahfSubLine" data-ar="تذكير بالصلاة على النبي" data-en="A Reminder to Send Blessings Upon the Prophet">تذكير بالصلاة على النبي</p>
+                    <div class="w-full rounded-xl overflow-hidden bg-black/40 aspect-[4/3] mt-3">
+                        <iframe id="kahfPlayer" class="w-full h-full" src="about:blank" data-src="https://www.youtube.com/embed/43wduOirzDo?rel=0" title="سورة الكهف - ناصر القطامي" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
+                    </div>
+                    <p class="text-[10px] text-stone-400 font-medium mt-2 text-center" id="kahfVideoTitle">سورة الكهف - ناصر القطامي</p>
+                </div>
+                <button onclick="switchTab('tracker')" class="w-full py-3 bg-white border border-stone-200 hover:border-amber-300 text-stone-700 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-all">
+                    <i class="fas fa-arrow-right text-[10px] text-amber-600"></i>
+                    <span data-ar="التسبيح والأذكار" data-en="Tasbih &amp; Azkar">التسبيح والأذكار</span>
+                </button>
+            </section>
         </div>
 
         <!-- BOTTOM NAV -->
@@ -415,8 +433,46 @@
         let appState = {
             isLoggedIn: false,
             currentLang: 'ar',
-            counters: { tasbih: 0, salawat: 0, sabahDone: false, masaaDone: false }
+            counters: { tasbih: 0, salawat: 0, sabahDone: false, masaaDone: false },
+            kahfShown: false
         };
+
+        /* ---------- PERSISTENCE ---------- */
+        const STORE_KEY = 'wasl_state_v1';
+        function todayKey() {
+            const d = new Date();
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        }
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (saved.counters) {
+                    appState.counters.tasbih  = Number(saved.counters.tasbih)  || 0;
+                    appState.counters.salawat = Number(saved.counters.salawat) || 0;
+                    if (saved.day === todayKey()) {
+                        appState.counters.sabahDone = !!saved.counters.sabahDone;
+                        appState.counters.masaaDone = !!saved.counters.masaaDone;
+                    }
+                }
+                if (saved.lang === 'en') appState.currentLang = 'en';
+            } catch (e) { /* storage disabled / private mode: run in memory */ }
+        }
+        function saveNow() {
+            try {
+                localStorage.setItem(STORE_KEY, JSON.stringify({
+                    day: todayKey(),
+                    counters: appState.counters,
+                    lang: appState.currentLang
+                }));
+            } catch (e) {}
+        }
+        let saveTimer = null;
+        function saveState() {
+            clearTimeout(saveTimer);
+            saveTimer = setTimeout(saveNow, 250);
+        }
 
         const wisdomQuotes = {
             ar: "قال ﷺ: 'كلمتان خفيفتان على اللسان، ثقيلتان في الميزان: سبحان الله وبحمده سبحان الله العظيم'.",
@@ -435,15 +491,15 @@
                         repeat: 1
                     },
                     {
-                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\n﴿ سورة الإخلاص ﴾",
+                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ هُوَ اللَّهُ أَحَدٌ ٭ اللَّهُ الصَّمَدُ ٭ لَمْ يَلِدْ وَلَمْ يُولَدْ ٭ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\n﴿ سورة الإخلاص ﴾",
                         repeat: 3
                     },
                     {
-                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\n﴿ سورة الفلق ﴾",
+                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ٭ مِن شَرِّ مَا خَلَقَ ٭ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ٭ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ٭ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\n﴿ سورة الفلق ﴾",
                         repeat: 3
                     },
                     {
-                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَـهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ\n\n﴿ سورة الناس ﴾",
+                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ٭ مَلِكِ النَّاسِ ٭ إِلَـهِ النَّاسِ ٭ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ٭ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ٭ مِنَ الْجِنَّةِ وَالنَّاسِ\n\n﴿ سورة الناس ﴾",
                         repeat: 3
                     },
                     {
@@ -512,15 +568,15 @@
                         repeat: 1
                     },
                     {
-                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\n﴿ سورة الإخلاص ﴾",
+                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ هُوَ اللَّهُ أَحَدٌ ٭ اللَّهُ الصَّمَدُ ٭ لَمْ يَلِدْ وَلَمْ يُولَدْ ٭ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ\n\n﴿ سورة الإخلاص ﴾",
                         repeat: 3
                     },
                     {
-                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ۝ مِن شَرِّ مَا خَلَقَ ۝ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ۝ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ۝ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\n﴿ سورة الفلق ﴾",
+                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ الْفَلَقِ ٭ مِن شَرِّ مَا خَلَقَ ٭ وَمِن شَرِّ غَاسِقٍ إِذَا وَقَبَ ٭ وَمِن شَرِّ النَّفَّاثَاتِ فِي الْعُقَدِ ٭ وَمِن شَرِّ حَاسِدٍ إِذَا حَسَدَ\n\n﴿ سورة الفلق ﴾",
                         repeat: 3
                     },
                     {
-                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ۝ مَلِكِ النَّاسِ ۝ إِلَـهِ النَّاسِ ۝ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ۝ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ۝ مِنَ الْجِنَّةِ وَالنَّاسِ\n\n﴿ سورة الناس ﴾",
+                        text: "بِسْمِ اللهِ الرَّحْمَنِ الرَّحِيمِ\n\nقُلْ أَعُوذُ بِرَبِّ النَّاسِ ٭ مَلِكِ النَّاسِ ٭ إِلَـهِ النَّاسِ ٭ مِن شَرِّ الْوَسْوَاسِ الْخَنَّاسِ ٭ الَّذِي يُوَسْوِسُ فِي صُدُورِ النَّاسِ ٭ مِنَ الْجِنَّةِ وَالنَّاسِ\n\n﴿ سورة الناس ﴾",
                         repeat: 3
                     },
                     {
@@ -700,6 +756,10 @@
             const isFriday = (today.getDay() === 5);
             document.getElementById('fridayCard').classList.toggle('hidden', !isFriday);
             const lang = appState.currentLang;
+            if (isFriday && appState.isLoggedIn && !appState.kahfShown) {
+                appState.kahfShown = true;
+                openKahfScreen();
+            }
             if (isFriday) {
                 document.getElementById('dayText').innerText = lang === 'ar' ? "الجمعة المباركة 🕌" : "Blessed Friday 🕌";
             } else {
@@ -734,12 +794,30 @@
                 sBtn.classList.add('text-stone-400'); sBtn.classList.remove('text-stone-800');
                 document.getElementById('screenTracker').classList.remove('hidden');
                 document.getElementById('screenSalawat').classList.add('hidden');
+                document.getElementById('screenKahf').classList.add('hidden');
             } else {
                 sBtn.classList.add('text-stone-800'); sBtn.classList.remove('text-stone-400');
                 tBtn.classList.add('text-stone-400'); tBtn.classList.remove('text-stone-800');
                 document.getElementById('screenSalawat').classList.remove('hidden');
                 document.getElementById('screenTracker').classList.add('hidden');
+                document.getElementById('screenKahf').classList.add('hidden');
             }
+        }
+
+        function ensureKahfPlayer() {
+            const f = document.getElementById('kahfPlayer');
+            if (f && f.getAttribute('src') === 'about:blank') f.src = f.getAttribute('data-src');
+        }
+
+        function openKahfScreen() {
+            document.getElementById('screenTracker').classList.add('hidden');
+            document.getElementById('screenSalawat').classList.add('hidden');
+            document.getElementById('screenKahf').classList.remove('hidden');
+            const tBtn = document.getElementById('navTabTracker');
+            const sBtn = document.getElementById('navTabSalawat');
+            tBtn.classList.add('text-stone-400'); tBtn.classList.remove('text-stone-800');
+            sBtn.classList.add('text-stone-400'); sBtn.classList.remove('text-stone-800');
+            ensureKahfPlayer();
         }
 
         function incrementTasbih()   { appState.counters.tasbih  += 1; updateUI(); }
@@ -759,7 +837,7 @@
         }
 
         function shareAppText() {
-            const textToCopy = "قال ﷺ: 'من دلّ على خير فله مثل أجر فاعله'. يسعدني أن أهديكم تطبيق (زاد المسلم الرقمي) المطور والمقدم كصدقة جارية من Wasl Academy لعدّ التسبيحات والأذكار اليومية والصلاة على النبي ﷺ. شاركنا الأجر وابدأ بالذكر الآن!";
+            const textToCopy = "قال ﷺ: 'من دلّ على خير فله مثل أجر فاعله'. يسعدني أن أهديكم تطبيق (وَصْل المسلم الرقمي) المطور والمقدم كصدقة جارية من Wasl Academy لعدّ التسبيحات والأذكار اليومية والصلاة على النبي ﷺ. شاركنا الأجر وابدأ بالذكر الآن!";
             const tempInput = document.createElement("textarea");
             tempInput.value = textToCopy;
             document.body.appendChild(tempInput);
@@ -774,6 +852,7 @@
 
         function updateUI() {
             const lang = appState.currentLang;
+            saveState();
 
             document.querySelectorAll('[data-ar]').forEach(el => {
                 el.innerText = el.getAttribute(`data-${lang}`);
@@ -793,7 +872,8 @@
             document.getElementById('screenAuth').classList.add('hidden');
             document.getElementById('appHeader').classList.remove('hidden');
             document.getElementById('appNav').classList.remove('hidden');
-            if (document.getElementById('screenSalawat').classList.contains('hidden')) {
+            if (document.getElementById('screenSalawat').classList.contains('hidden')
+                && document.getElementById('screenKahf').classList.contains('hidden')) {
                 document.getElementById('screenTracker').classList.remove('hidden');
             }
 
@@ -843,7 +923,11 @@
                 : "text-[10px] text-stone-400 font-medium";
         }
 
+        loadState();
         updateUI();
+        checkRealDateAndDay();
+        document.addEventListener('visibilitychange', function () { if (document.hidden) saveNow(); });
+        window.addEventListener('pagehide', saveNow);
     </script>
 </body>
 </html>
