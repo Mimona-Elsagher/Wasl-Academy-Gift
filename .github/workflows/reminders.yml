@@ -6,28 +6,31 @@ name: Wasl reminders
 #   Friday      00:00  salawat on the Prophet   (the first minutes of Friday)
 #               13:00  salawat on the Prophet
 #
-# Two triggers, because Friday 00:00 belongs to the very start of Friday:
-#   - 03:00 UTC daily = 05:00 Cairo: queues that day's 07:00 and 16:00, plus
-#     13:00 when that day is Friday.
-#   - 20:00 UTC Thursday = 22:00 Cairo: queues Friday's 00:00, two hours before
-#     midnight, so a late run still lands before the slot.
+# GitHub runs scheduled jobs late, sometimes by hours, so this does not depend on
+# one well-timed run. Three triggers each lay down the slots, and every slot is
+# skipped if it is already past or already queued, which makes the runs harmless
+# when they overlap:
+#   - 21:00 UTC daily     = 23:00 Cairo: the next Cairo day's slots, well ahead
+#   - 04:00 UTC daily     = 06:00 Cairo: that day's slots, a second chance
+#   - 18:00 UTC Thursday  = 20:00 Cairo: Friday's slots, four hours before midnight
 #
-# The API is given an explicit UTC send_after. OneSignal's own timezone
-# delivery (delayed_option) delivered immediately in this app, so it is unused.
+# The API is given an explicit UTC send_after. OneSignal's own timezone delivery
+# (delayed_option) delivered immediately in this app, so it is unused.
 #
 # The banner name is the notification's own heading, not the manifest: iOS shows
 # the heading that matches the subscription language, so both slots carry the
 # Latin name she wants. Everything inside the app stays Arabic.
-
+#
 # Language follows the app's own toggle, not the phone's language: the app sets
 # the subscription's language field (ar or en) whenever the toggle changes, and
-# OneSignal delivers the matching contents entry. A device that has never
-# opened the app in English stays on Arabic.
+# OneSignal delivers the matching contents entry. A device that has never opened
+# the app in English stays on Arabic.
 
 on:
   schedule:
-    - cron: '0 3 * * *'    # 05:00 Cairo, every day: the two adhkar
-    - cron: '0 20 * * 4'   # 22:00 Cairo Thursday: Friday's midnight salawat
+    - cron: '0 21 * * *'    # 23:00 Cairo daily: the next day's slots
+    - cron: '0 4 * * *'     # 06:00 Cairo daily: that day's slots, a second chance
+    - cron: '0 18 * * 4'    # 20:00 Cairo Thursday: Friday's slots
   workflow_dispatch:
 
 jobs:
@@ -54,19 +57,19 @@ jobs:
           fi
 
           APP_URL="https://mimona-elsagher.github.io/Wasl-Academy-Gift/"
+          ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
           # Each slot opens its own screen: the salawat tab, or the adhkar tab on
           # the morning or the evening wird.
           URL_SALAWAT="${APP_URL}index.html?open=salawat"
           URL_SABAH="${APP_URL}index.html?open=azkar&wird=sabah"
           URL_MASAA="${APP_URL}index.html?open=azkar&wird=masaa"
-          ICON="https://mimona-elsagher.github.io/Wasl-Academy-Gift/icon.png"
 
           # One notification per slot, carrying both languages. OneSignal delivers
           # the body that matches the subscription's language field, which the app
           # writes from its own language toggle (Arabic by default).
           send () {
             local send_after="$1" body_ar="$2" body_en="$3" url="$4"
-            echo "--- $send_after :: ar: $body_ar :: en: $body_en"
+            echo "--- $send_after :: ar: $body_ar"
             curl -sS -X POST https://api.onesignal.com/notifications \
               -H "Content-Type: application/json; charset=utf-8" \
               -H "Authorization: Key ${ONESIGNAL_REST_KEY}" \
@@ -101,55 +104,66 @@ jobs:
             date -u -d "TZ=\"Africa/Cairo\" $1 12:00:00" +%u
           }
 
-          # Queue both languages for a slot, but only while it is still ahead.
+          # Has this exact slot already been queued and not cancelled? Keeps
+          # overlapping runs from sending the same reminder twice.
+          already_queued () {
+            local send_after="$1" body_ar="$2" epoch
+            epoch=$(date -d "$send_after" +%s)
+            curl -sS -H "Authorization: Key ${ONESIGNAL_REST_KEY}" \
+                 "https://api.onesignal.com/notifications?app_id=${ONESIGNAL_APP_ID}&limit=100" \
+              | jq -r --argjson e "$epoch" --arg b "$body_ar" \
+                  '[.notifications[] | select((.canceled // false) == false)
+                      | select(.send_after == $e)
+                      | select(((.contents // {}).ar // "") == $b)] | length'
+          }
+
+          # Queue both languages for a slot, but only while it is still ahead and
+          # only if it is not already queued.
           at_time () {
-            local date="$1" hhmm="$2" body_ar="$3" body_en="$4" url="$5" sa
+            local date="$1" hhmm="$2" body_ar="$3" body_en="$4" url="$5" sa n
             sa=$(cairo_at "$date" "$hhmm")
             if [ "$(date -d "$sa" +%s)" -le "$(date +%s)" ]; then
               echo "skip $date $hhmm Cairo ($sa) - already past"
               return 0
             fi
+            n=$(already_queued "$sa" "$body_ar" || echo 0)
+            if [ "${n:-0}" != "0" ]; then
+              echo "skip $date $hhmm Cairo ($sa) - already queued"
+              return 0
+            fi
             send "$sa" "$body_ar" "$body_en" "$url"
           }
 
-          TODAY=$(TZ=Africa/Cairo date +%F)
-          TOMORROW=$(TZ=Africa/Cairo date -d tomorrow +%F)
-          echo "Cairo today: $TODAY   tomorrow: $TOMORROW   trigger: ${EVENT:-manual}"
-
-          # Today's slots: the two adhkar every day, plus the afternoon salawat
-          # when today is Friday.
-          day_slots () {
-            at_time "$TODAY" 07:00 \
+          # Every slot that belongs to one Cairo date.
+          slots_for () {
+            local d="$1"
+            at_time "$d" 07:00 \
               "أذكار الصباح — ابدأ يومك بذكر الله" \
               "Morning adhkar - start your day with the remembrance of Allah" \
               "$URL_SABAH"
-            at_time "$TODAY" 16:00 \
+            at_time "$d" 16:00 \
               "أذكار المساء — لا تنسَ وردك منها اليوم" \
               "Evening adhkar - do not forget your Adhkar today" \
               "$URL_MASAA"
-            if [ "$(cairo_weekday "$TODAY")" = "5" ]; then
-              at_time "$TODAY" 13:00 \
+            if [ "$(cairo_weekday "$d")" = "5" ]; then
+              at_time "$d" 00:00 \
+                "جمعة مباركة — صلِّ على النبي ﷺ" \
+                "Blessed Friday - send blessings upon the Prophet ﷺ" \
+                "$URL_SALAWAT"
+              at_time "$d" 13:00 \
                 "تذكير بالصلاة على النبي ﷺ — اغتنم ساعةً قبل غروب يوم الجمعة" \
                 "A reminder to send blessings upon the Prophet ﷺ - make the most of the hour before sunset on Friday" \
                 "$URL_SALAWAT"
             fi
           }
 
-          # Friday's first minutes belong to Friday, so they are queued the
-          # evening before, from the Thursday run.
-          friday_midnight () {
-            if [ "$(cairo_weekday "$TOMORROW")" != "5" ]; then
-              echo "tomorrow ($TOMORROW) is not Friday in Cairo; no salawat queued"
-              return 0
-            fi
-            at_time "$TOMORROW" 00:00 \
-              "جمعة مباركة — صلِّ على النبي ﷺ" \
-              "Blessed Friday - send blessings upon the Prophet ﷺ" \
-              "$URL_SALAWAT"
-          }
+          TODAY=$(TZ=Africa/Cairo date +%F)
+          TOMORROW=$(TZ=Africa/Cairo date -d tomorrow +%F)
+          echo "Cairo today: $TODAY   tomorrow: $TOMORROW   trigger: ${EVENT:-manual}"
 
           case "${EVENT:-}" in
-            "0 3 * * *")  day_slots ;;
-            "0 20 * * 4") friday_midnight ;;
-            *)            day_slots; friday_midnight ;;   # manual run: both, guards keep it safe
+            "0 21 * * *") slots_for "$TOMORROW" ;;   # 23:00 Cairo: the day ahead
+            "0 18 * * 4") slots_for "$TOMORROW" ;;   # Thursday evening: Friday
+            "0 4 * * *")  slots_for "$TODAY" ;;      # 06:00 Cairo: second chance
+            *)            slots_for "$TODAY"; slots_for "$TOMORROW" ;;
           esac
