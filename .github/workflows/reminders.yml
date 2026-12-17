@@ -15,6 +15,10 @@ name: Wasl reminders
 # The API is given an explicit UTC send_after. OneSignal's own timezone
 # delivery (delayed_option) delivered immediately in this app, so it is unused.
 #
+# The banner name is the notification's own heading, not the manifest: iOS shows
+# the heading that matches the subscription language, so both slots carry the
+# Latin name she wants. Everything inside the app stays Arabic.
+
 # Language follows the app's own toggle, not the phone's language: the app sets
 # the subscription's language field (ar or en) whenever the toggle changes, and
 # OneSignal delivers the matching contents entry. A device that has never
@@ -75,7 +79,7 @@ jobs:
                     --arg icon "$ICON" \
                     '{app_id: $app,
                       included_segments: ["Total Users"],
-                      headings: {ar: "وَصْل المسلم", en: "وَصْل المسلم"},
+                      headings: {ar: "Wasl Al-Muslim", en: "Wasl Al-Muslim"},
                       contents: {ar: $body_ar, en: $body_en},
                       url: $url,
                       chrome_web_icon: $icon,
