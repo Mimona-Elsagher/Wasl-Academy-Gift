@@ -6,13 +6,15 @@ name: Wasl reminders
 #   Friday      00:00  salawat on the Prophet   (the first minutes of Friday)
 #               13:00  salawat on the Prophet
 #
-# GitHub runs scheduled jobs late, sometimes by hours, so this does not depend on
-# one well-timed run. Three triggers each lay down the slots, and every slot is
-# skipped if it is already past or already queued, which makes the runs harmless
-# when they overlap:
-#   - 21:00 UTC daily     = 23:00 Cairo: the next Cairo day's slots, well ahead
-#   - 04:00 UTC daily     = 06:00 Cairo: that day's slots, a second chance
-#   - 18:00 UTC Thursday  = 20:00 Cairo: Friday's slots, four hours before midnight
+# GitHub runs scheduled jobs late, sometimes by hours, and sometimes not at all,
+# so this does not depend on one well-timed run. Every run lays down the same
+# window: today plus the next three Cairo days (REMINDER_DAYS, default 4). One
+# on-time run therefore covers three days of late or missing runs, and every slot
+# is skipped if it is already past or already queued, so overlapping runs and
+# repeated windows cost nothing:
+#   - 21:00 UTC daily     = 23:00 Cairo
+#   - 04:00 UTC daily     = 06:00 Cairo
+#   - 18:00 UTC Thursday  = 20:00 Cairo
 #
 # The API is given an explicit UTC send_after. OneSignal's own timezone delivery
 # (delayed_option) delivered immediately in this app, so it is unused.
@@ -28,9 +30,9 @@ name: Wasl reminders
 
 on:
   schedule:
-    - cron: '0 21 * * *'    # 23:00 Cairo daily: the next day's slots
-    - cron: '0 4 * * *'     # 06:00 Cairo daily: that day's slots, a second chance
-    - cron: '0 18 * * 4'    # 20:00 Cairo Thursday: Friday's slots
+    - cron: '0 21 * * *'    # 23:00 Cairo daily
+    - cron: '0 4 * * *'     # 06:00 Cairo daily
+    - cron: '0 18 * * 4'    # 20:00 Cairo Thursday
   workflow_dispatch:
 
 jobs:
@@ -158,12 +160,13 @@ jobs:
           }
 
           TODAY=$(TZ=Africa/Cairo date +%F)
-          TOMORROW=$(TZ=Africa/Cairo date -d tomorrow +%F)
-          echo "Cairo today: $TODAY   tomorrow: $TOMORROW   trigger: ${EVENT:-manual}"
+          DAYS=${REMINDER_DAYS:-4}
+          echo "Cairo today: $TODAY   days: $DAYS   trigger: ${EVENT:-manual}"
 
-          case "${EVENT:-}" in
-            "0 21 * * *") slots_for "$TOMORROW" ;;   # 23:00 Cairo: the day ahead
-            "0 18 * * 4") slots_for "$TOMORROW" ;;   # Thursday evening: Friday
-            "0 4 * * *")  slots_for "$TODAY" ;;      # 06:00 Cairo: second chance
-            *)            slots_for "$TODAY"; slots_for "$TOMORROW" ;;
-          esac
+          # Every run lays down the same window, so a single on-time run covers
+          # several days of late or missing runs. Past slots are skipped by
+          # at_time and repeats by already_queued, so the window can overlap
+          # freely with the slots an earlier run already laid down.
+          for i in $(seq 0 $((DAYS - 1))); do
+            slots_for "$(TZ=Africa/Cairo date -d "$TODAY + $i day" +%F)"
+          done
